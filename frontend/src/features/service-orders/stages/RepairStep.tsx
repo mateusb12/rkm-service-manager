@@ -25,6 +25,12 @@ const isTimeUnit = (unit) =>
       .toLocaleLowerCase('pt-BR'),
   );
 
+const formatElapsedTime = (totalSeconds) => {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes} min ${String(seconds).padStart(2, '0')} seg`;
+};
+
 export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving = false, onSaveMechanic, onStartRepair, onCompleteBudgetLine }) => {
   const assigned = Boolean(form.repairMechanicAssignedAt);
   const started = Boolean(form.repairTimingVersion);
@@ -47,6 +53,26 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
     ([component, items]) => ({ component, items }),
   );
   const completedTasks = tasks.filter(({ line }) => line.repairCompletedAt).length;
+  const repairStartedAt = Date.parse(form.repairStartedAt || '');
+  const elapsedByTask = new Map();
+  const completedTasksByTime = tasks
+    .map(({ component, line, lineIndex }) => ({
+      key: `${component}-${lineIndex}`,
+      completedAt: Date.parse(line.repairCompletedAt || ''),
+    }))
+    .filter(({ completedAt }) => Number.isFinite(completedAt))
+    .sort((first, second) => first.completedAt - second.completedAt);
+  let previousCompletionAt = Number.isFinite(repairStartedAt) ? repairStartedAt : null;
+  completedTasksByTime.forEach(({ key, completedAt }, index) => {
+    if (previousCompletionAt !== null) {
+      const elapsedSeconds = Math.max(0, Math.floor((completedAt - previousCompletionAt) / 1000));
+      elapsedByTask.set(key, {
+        label: index === 0 ? 'desde o início do reparo' : 'desde o item anterior',
+        duration: formatElapsedTime(elapsedSeconds),
+      });
+    }
+    previousCompletionAt = completedAt;
+  });
   const mechanicReadiness = getReadiness([
     ...(!form.id ? ['ordem de serviço'] : []),
     ...(!form.repairMechanic?.trim() ? ['mecânico responsável'] : []),
@@ -133,6 +159,7 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
                   {items.map(({ component: taskComponent, line, lineIndex }) => {
                     const timeUnit = isTimeUnit(line.budgetUnit);
                     const quantity = formatQuantity(line.budgetQuantity);
+                    const elapsed = elapsedByTask.get(`${taskComponent}-${lineIndex}`);
 
                     return (
                       <label
@@ -152,6 +179,11 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
                               <small className="service-entry-repair-completion-date">
                                 Concluído — {formatCompactDateTimeBR(line.repairCompletedAt)}
                               </small>
+                              {elapsed && (
+                                <small>
+                                  {elapsed.duration} {elapsed.label}
+                                </small>
+                              )}
                               {line.repairCompletedBy?.name && <small>{line.repairCompletedBy.name}</small>}
                             </span>
                           )}
