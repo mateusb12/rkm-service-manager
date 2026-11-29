@@ -2,7 +2,9 @@ import { Clock3, Lock } from 'lucide-react';
 
 import { Field } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
+import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
+import { getReadiness } from '../../../shared/validation/readiness';
 import { formatCompactDateTimeBR, formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { listActiveUsers } from '../../auth/security/service';
 import { getServiceOrderBudgetLines } from '../model';
@@ -45,7 +47,11 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
     ([component, items]) => ({ component, items }),
   );
   const completedTasks = tasks.filter(({ line }) => line.repairCompletedAt).length;
-  const canSaveMechanic = Boolean(form.id && form.repairMechanic?.trim()) && !assigned && !saving;
+  const mechanicReadiness = getReadiness([
+    ...(!form.id ? ['ordem de serviço'] : []),
+    ...(!form.repairMechanic?.trim() ? ['mecânico responsável'] : []),
+  ]);
+  const startRepairReadiness = getReadiness(tasks.length ? [] : ['item definido no orçamento']);
 
   return (
     <ServiceEntrySection title="Reparo" description="Acompanhe e marque os serviços definidos no orçamento.">
@@ -75,17 +81,17 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
       </Field>
       {!assigned && !legacyAdvanced && (
         <div className="flex items-end">
-          <button type="button" className="btn btn-primary" disabled={!canSaveMechanic} onClick={onSaveMechanic}>
+          <ReadinessButton readiness={mechanicReadiness} disabled={assigned} busy={saving} className="btn btn-primary" onClick={onSaveMechanic}>
             {saving ? 'Salvando...' : 'Salvar mecânico'}
-          </button>
+          </ReadinessButton>
         </div>
       )}
 
       {assigned && !started && !legacyAdvanced && (
         <div className="md:col-span-3 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-primary" disabled={saving || tasks.length === 0} onClick={onStartRepair}>
+          <ReadinessButton readiness={startRepairReadiness} busy={saving} className="btn btn-primary" onClick={onStartRepair}>
             {saving ? 'Registrando início...' : 'Iniciar reparo'}
-          </button>
+          </ReadinessButton>
           <span className="text-xs text-slate-500">O horário de início será registrado pelo servidor.</span>
         </div>
       )}

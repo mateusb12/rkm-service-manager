@@ -1,4 +1,5 @@
 import { getServiceOrderBudgetLines, isCylinderOrderType } from './model';
+import { getReadiness } from '../../shared/validation/readiness';
 
 const REQUIRED_FIELDS_BY_STAGE = {
   recebimento: [
@@ -17,6 +18,35 @@ const REQUIRED_FIELDS_BY_STAGE = {
   entrega: [['dispatchMethod', 'Forma de entrega']],
 };
 
+const getCylinderDisassemblySetupBlockers = (form) => {
+  const operator = String(form.disassemblyOperator || '').trim() ? [] : ['Responsável pela desmontagem'];
+  const selectedComponents = Array.isArray(form.cylinderOptionalItems) ? form.cylinderOptionalItems : [];
+  const components = selectedComponents.length ? [] : ['componentes do cilindro'];
+  const dimensions = [
+    ['cylinderInternalDiameter', 'Diâmetro interno do cilindro'],
+    ['cylinderExternalDiameter', 'Diâmetro externo do cilindro'],
+    ['cylinderLength', 'Comprimento do cilindro'],
+    ['cylinderStroke', 'Curso do cilindro'],
+    ['cylinderRodDiameter', 'Diâmetro da haste'],
+  ]
+    .filter(([key]) => !Number.isFinite(Number(form[key])) || Number(form[key]) <= 0)
+    .map(([, label]) => label);
+
+  return { operator, components, dimensions };
+};
+
+export const getCylinderDisassemblyStartReadiness = (form, checklist) => {
+  const setup = getCylinderDisassemblySetupBlockers(form);
+  const blockers = [...setup.operator, ...setup.components, ...setup.dimensions];
+
+  if (!form.id) blockers.unshift('ordem de serviço');
+  if (!checklist.length || checklist.map((item) => item.component).join('|') !== (form.cylinderOptionalItems || []).join('|')) {
+    blockers.push('checklist de componentes');
+  }
+
+  return getReadiness(blockers);
+};
+
 export const getMissingServiceEntryFields = (form, stageId) => {
   if (
     stageId === 'desmontagem' &&
@@ -25,7 +55,10 @@ export const getMissingServiceEntryFields = (form, stageId) => {
     ['orcamento', 'reparo', 'entrega'].includes(form.stage)
   )
     return [];
-  const missing = (REQUIRED_FIELDS_BY_STAGE[stageId] || []).filter(([key]) => !String(form[key] || '').trim()).map(([, label]) => label);
+  const cylinderDisassembly = stageId === 'desmontagem' && isCylinderOrderType(form.orderType);
+  const missing = cylinderDisassembly
+    ? []
+    : (REQUIRED_FIELDS_BY_STAGE[stageId] || []).filter(([key]) => !String(form[key] || '').trim()).map(([, label]) => label);
 
   if (stageId === 'orcamento') {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
@@ -48,9 +81,11 @@ export const getMissingServiceEntryFields = (form, stageId) => {
   if (stageId === 'desmontagem' && isCylinderOrderType(form.orderType)) {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
     const selectedComponents = Array.isArray(form.cylinderOptionalItems) ? form.cylinderOptionalItems : [];
+    const setup = getCylinderDisassemblySetupBlockers(form);
+    missing.push(...setup.operator);
     if (!form.disassemblyTimingVersion) missing.push('início da desmontagem');
     if (form.disassemblyTimingVersion && !form.disassemblyComplete) missing.push('conclusão do checklist');
-    if (!selectedComponents.length) missing.push('componentes do cilindro');
+    missing.push(...setup.components);
     selectedComponents.forEach((component) => {
       const item = checklist.find((checklistItem) => checklistItem.component === component) || { component, status: '', notes: '' };
       if (!item.confirmedAt) missing.push(`${component}: avaliação`);
@@ -58,18 +93,8 @@ export const getMissingServiceEntryFields = (form, stageId) => {
         missing.push(`${component}: motivo da não conformidade`);
       }
     });
-  }
 
-  if (stageId === 'desmontagem' && isCylinderOrderType(form.orderType)) {
-    [
-      ['cylinderInternalDiameter', 'Diâmetro interno do cilindro'],
-      ['cylinderExternalDiameter', 'Diâmetro externo do cilindro'],
-      ['cylinderLength', 'Comprimento do cilindro'],
-      ['cylinderStroke', 'Curso do cilindro'],
-      ['cylinderRodDiameter', 'Diâmetro da haste'],
-    ].forEach(([key, label]) => {
-      if (!Number.isFinite(Number(form[key])) || Number(form[key]) <= 0) missing.push(label);
-    });
+    missing.push(...setup.dimensions);
   }
 
   return missing;

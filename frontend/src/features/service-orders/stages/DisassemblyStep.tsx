@@ -2,9 +2,11 @@ import { Lock } from 'lucide-react';
 
 import { BulletTextArea, Field, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
+import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { listActiveUsers } from '../../auth/security/service';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
+import { getCylinderDisassemblyStartReadiness } from '../validation';
 import { createEmptyDisassemblyChecklist, isCylinderOrderType } from '../model';
 import { ServiceEntryChecklistFileField, ServiceEntrySection } from './common';
 
@@ -19,8 +21,6 @@ const elapsedTime = (start, end) => {
   if (hours) return `${hours}h ${minutes}min`;
   return `${minutes} min`;
 };
-const dimensionFields = ['cylinderInternalDiameter', 'cylinderExternalDiameter', 'cylinderLength', 'cylinderStroke', 'cylinderRodDiameter'];
-
 export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, removeChecklistPhoto, onStart, onAssess, saving, photoBusy }) => {
   const started = Boolean(form.disassemblyTimingVersion);
   const legacyAdvanced = !started && ['orcamento', 'reparo', 'entrega'].includes(form.stage);
@@ -47,15 +47,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
     );
     set('disassemblyChecklist', next);
   };
-  const canStart =
-    !saving &&
-    !started &&
-    !legacyAdvanced &&
-    Boolean(form.id) &&
-    Boolean(form.disassemblyOperator) &&
-    checklist.length > 0 &&
-    checklist.map((item) => item.component).join('|') === (form.cylinderOptionalItems || []).join('|') &&
-    dimensionFields.every((field) => Number.isFinite(Number(form[field])) && Number(form[field]) > 0);
+  const startReadiness = getCylinderDisassemblyStartReadiness(form, checklist);
 
   return (
     <ServiceEntrySection title="Desmontagem" description="Preserve a identidade da OS e registre como os componentes foram encontrados.">
@@ -152,9 +144,9 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
           </div>
           <div className="md:col-span-3 flex flex-wrap items-center gap-3">
             {!started && !legacyAdvanced && (
-              <button type="button" className="btn btn-primary" disabled={!canStart} onClick={onStart}>
+              <ReadinessButton readiness={startReadiness} busy={saving} className="btn btn-primary" onClick={onStart}>
                 {saving ? 'Salvando...' : 'Começar desmontagem'}
-              </button>
+              </ReadinessButton>
             )}
             {started && <span className="text-sm text-slate-300">Início: {formatOperationalDateTimeBR(form.disassemblyStartedAt)}</span>}
             {legacyAdvanced && (
