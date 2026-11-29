@@ -4,8 +4,7 @@ import React, { useState } from 'react';
 import { Table2, UsersRound } from 'lucide-react';
 
 import { SIDEBAR_ITEMS, SIDEBAR_STATUS_LABEL } from './config';
-
-import { ROLES } from '../../features/auth';
+import { canAny, ROLES } from '../../features/auth';
 
 import { useLocalDevelopment } from '../../shared/dev/local-development';
 
@@ -17,14 +16,14 @@ export const CleanSidebar = ({ view, setView, authenticatedUser, activeRole, onL
     'Visão geral': true,
     Operação: true,
     Oficina: true,
+    Planejamento: true,
     PCP: true,
     Comercial: true,
-    Planejamento: true,
     Gestão: true,
     Ferramentas: true,
   });
 
-  const items = SIDEBAR_ITEMS.filter((it) => it.roles.includes(activeRole || ''));
+  const items = SIDEBAR_ITEMS.filter((it) => canAny(authenticatedUser, it.permissions || []));
 
   const role = ROLES.find((r) => r.key === activeRole) || ROLES[0];
   const userName = authenticatedUser?.name || 'Usuário';
@@ -37,7 +36,7 @@ export const CleanSidebar = ({ view, setView, authenticatedUser, activeRole, onL
     .join('')
     .toUpperCase();
 
-  const groupOrder = ['Visão geral', 'Operação', 'Oficina', 'PCP', 'Comercial', 'Planejamento', 'Gestão', 'Ferramentas'];
+  const groupOrder = ['Visão geral', 'Operação', 'Oficina', 'Planejamento', 'PCP', 'Comercial', 'Gestão', 'Ferramentas'];
 
   const groups = groupOrder.map((group) => [group, items.filter((item) => item.group === group)]);
 

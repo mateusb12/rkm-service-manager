@@ -48,6 +48,14 @@ def order_payload(order_number="20265584"):
     }
 
 
+def create_service_order_as_admin(client, payload):
+    return client.post(
+        "/service-orders",
+        headers=login(client, "admin@rkm.com.br"),
+        json=payload,
+    )
+
+
 def test_service_order_persists_flexible_document(service_orders_client):
     headers = login(service_orders_client, "admin@rkm.com.br")
     create = service_orders_client.post(
@@ -105,11 +113,9 @@ def test_update_never_downgrades_service_order_stage(service_orders_client):
 
 
 def test_arrival_method_is_persisted_as_a_column(service_orders_client):
-    headers = login(service_orders_client)
-    create = service_orders_client.post(
-        "/service-orders",
-        headers=headers,
-        json={**order_payload("20265586"), "arrivalMethod": "coleta_cliente"},
+    create = create_service_order_as_admin(
+        service_orders_client,
+        {**order_payload("20265586"), "arrivalMethod": "coleta_cliente"},
     )
 
     assert create.status_code == 201
@@ -177,10 +183,9 @@ def test_service_order_links_invoice_file_by_foreign_key(service_orders_client):
         database.commit()
         database.close()
 
-    response = service_orders_client.post(
-        "/service-orders",
-        headers=login(service_orders_client),
-        json={**order_payload("20265587"), "invoiceFileId": "f-invoice-1"},
+    response = create_service_order_as_admin(
+        service_orders_client,
+        {**order_payload("20265587"), "invoiceFileId": "f-invoice-1"},
     )
 
     assert response.status_code == 201
@@ -225,6 +230,14 @@ def test_stage_catalog_exposes_role_capabilities(service_orders_client):
     assert [stage["canEdit"] for stage in mechanic.json] == [False, False, True, False, True, False]
     assert [stage["canComplete"] for stage in mechanic.json] == [False, False, True, False, True, False]
 
+    commercial = service_orders_client.get(
+        "/service-orders/stages", headers=login(service_orders_client, "comercial@rkm.com.br")
+    )
+    assert commercial.status_code == 200
+    assert [stage["canView"] for stage in commercial.json] == [False, False, False, True, False, False]
+    assert [stage["canEdit"] for stage in commercial.json] == [False, False, False, True, False, False]
+    assert [stage["canAdvanceTo"] for stage in commercial.json] == [False, False, False, True, False, False]
+
 
 def test_service_order_updates_without_changing_identity(service_orders_client):
     headers = login(service_orders_client, "admin@rkm.com.br")
@@ -247,13 +260,62 @@ def test_service_order_updates_without_changing_identity(service_orders_client):
     assert conflict.status_code == 409
 
 
-def test_pcp_opens_order_but_gets_only_initial_details_after_identification(service_orders_client):
-    mechanic_headers = login(service_orders_client)
-    create = service_orders_client.post(
+def test_commercial_can_edit_budget_and_advance_only_from_budget(service_orders_client):
+    client = service_orders_client
+    admin = login(client, "admin@rkm.com.br")
+    commercial = login(client, "comercial@rkm.com.br")
+    created = client.post(
         "/service-orders",
-        headers=mechanic_headers,
-        json=order_payload(),
+        headers=admin,
+        json={
+            **order_payload("20265586"),
+            "orderType": "Acumulador",
+            "stage": "orcamento",
+            "status": "Em orçamento",
+            "disassemblyChecklist": [
+                {
+                    "component": "Haste",
+                    "status": "Não conforme",
+                    "notes": "Desgaste confirmado",
+                    "budgetItem": "",
+                    "budgetQuantity": "",
+                }
+            ],
+        },
     )
+    assert created.status_code == 201
+
+    detail = client.get("/service-orders/20265586", headers=commercial)
+    assert detail.status_code == 200
+    assert "budget" in detail.json
+    assert "receiving" not in detail.json
+
+    edited = _put_order(
+        client,
+        commercial,
+        detail.json,
+        disassemblyChecklist=[
+            {
+                **detail.json["disassemblyChecklist"][0],
+                "notes": "Tentativa de alterar avaliação",
+                "budgetItem": "Haste recuperada",
+                "budgetQuantity": "1",
+            }
+        ],
+    )
+    assert edited.status_code == 200, edited.json
+    assert edited.json["disassemblyChecklist"][0]["budgetItem"] == "Haste recuperada"
+    assert edited.json["disassemblyChecklist"][0]["notes"] == "Desgaste confirmado"
+
+    advanced = _put_order(client, commercial, edited.json, stage="reparo", status="Em reparo")
+    assert advanced.status_code == 200, advanced.json
+    rejected = _put_order(client, commercial, advanced.json, stage="reparo")
+    assert rejected.status_code == 403
+    assert rejected.json["error"] == "service_order_update_restricted"
+
+
+def test_pcp_opens_order_but_gets_only_initial_details_after_identification(service_orders_client):
+    create = create_service_order_as_admin(service_orders_client, order_payload())
     assert create.status_code == 201
     assert create.json["stage"] == "desmontagem"
 
@@ -273,10 +335,9 @@ def test_pcp_opens_order_but_gets_only_initial_details_after_identification(serv
 
 
 def test_mechanic_gets_general_order_data_but_only_step_three_details(service_orders_client):
-    create = service_orders_client.post(
-        "/service-orders",
-        headers=login(service_orders_client),
-        json={
+    create = create_service_order_as_admin(
+        service_orders_client,
+        {
             **order_payload("20265589"),
             "orderType": "Cilindro",
             "equipment": "Cilindro hidráulico",
@@ -306,10 +367,9 @@ def test_mechanic_gets_general_order_data_but_only_step_three_details(service_or
 
 def test_mechanic_can_save_cylinder_dimensions_in_disassembly(service_orders_client):
     headers = login(service_orders_client)
-    create = service_orders_client.post(
-        "/service-orders",
-        headers=headers,
-        json={**order_payload("20265590"), "orderType": "Cilindro"},
+    create = create_service_order_as_admin(
+        service_orders_client,
+        {**order_payload("20265590"), "orderType": "Cilindro"},
     )
     assert create.status_code == 201
 
@@ -375,11 +435,20 @@ def test_pcp_can_create_initial_service_order(service_orders_client):
     assert blocked.status_code == 403
 
 
-def test_pcp_can_update_receiving_on_advanced_order_without_editing_workshop_data(service_orders_client):
-    create = service_orders_client.post(
+def test_mechanic_cannot_create_service_order(service_orders_client):
+    response = service_orders_client.post(
         "/service-orders",
         headers=login(service_orders_client),
-        json={
+        json=order_payload("20265592"),
+    )
+
+    assert response.status_code == 403
+
+
+def test_pcp_can_update_receiving_on_advanced_order_without_editing_workshop_data(service_orders_client):
+    create = create_service_order_as_admin(
+        service_orders_client,
+        {
             **order_payload("20265588"),
             "disassemblyNotes": "Registrado pela oficina",
         },
@@ -432,7 +501,7 @@ def test_pcp_can_update_receiving_on_advanced_order_without_editing_workshop_dat
 
 def _new_cylinder(client, headers, number="30991", components=None):
     selected = components or ["Haste", "Vedação"]
-    response = client.post("/service-orders", headers=headers, json={
+    response = create_service_order_as_admin(client, {
         **order_payload(number), "orderType": "Cilindro hidráulico",
         "cylinderOptionalItems": selected,
         "disassemblyChecklist": [{"component": name, "status": "", "notes": ""} for name in selected],
@@ -492,7 +561,7 @@ def test_disassembly_start_requires_dimensions_and_is_server_owned(service_order
     assert duplicate.json["error"] == "disassembly_already_started"
 
 
-def test_disassembly_assessment_locks_result_and_preserves_budget_fields(service_orders_client):
+def test_disassembly_assessment_locks_result_and_allows_mechanic_budget_update(service_orders_client):
     client = service_orders_client
     headers = login(client)
     order = _new_cylinder(client, headers, "30992")
@@ -519,10 +588,10 @@ def test_disassembly_assessment_locks_result_and_preserves_budget_fields(service
     assert tampered.status_code == 409
     assert tampered.json["error"] == "confirmed_evaluation_locked"
     assert _put_order(client, headers, first.json, orderType="Acumulador").status_code == 409
-    commercial = _put_order(client, headers, first.json, disassemblyChecklist=[
+    budget_update = _put_order(client, headers, first.json, disassemblyChecklist=[
         {**item, "budgetItem": "Haste nova", "budgetQuantity": "1"}, first.json["disassemblyChecklist"][1]])
-    assert commercial.status_code == 200
-    assert commercial.json["disassemblyChecklist"][0]["budgetItem"] == "Haste nova"
+    assert budget_update.status_code == 200
+    assert budget_update.json["disassemblyChecklist"][0]["budgetItem"] == "Haste nova"
     reloaded = client.get(f"/service-orders/{order['id']}", headers=headers)
     assert reloaded.json["disassemblyChecklist"][0]["confirmedAt"] == item["confirmedAt"]
 

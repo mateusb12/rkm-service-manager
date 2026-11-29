@@ -60,11 +60,11 @@ test('new orders have no fictitious disassembly time', () => {
 test('dimensions, components and start are required before advancing', () => {
   const form = prepared();
   form.cylinderStroke = '';
-  assert.ok(getMissingServiceEntryFields(form, 2).includes('Curso do cilindro'));
-  assert.ok(getMissingServiceEntryFields(form, 2).includes('início da desmontagem'));
+  assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('Curso do cilindro'));
+  assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('início da desmontagem'));
   form.cylinderStroke = '300';
   form.cylinderOptionalItems = [];
-  assert.ok(getMissingServiceEntryFields(form, 2).includes('componentes do cilindro'));
+  assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('componentes do cilindro'));
 });
 
 test('only confirmed selected components complete the checklist', () => {
@@ -72,12 +72,36 @@ test('only confirmed selected components complete the checklist', () => {
   form.disassemblyTimingVersion = 1;
   form.disassemblyComplete = true;
   form.disassemblyChecklist[0].status = 'Conforme';
-  assert.ok(getMissingServiceEntryFields(form, 2).includes('Haste: avaliação'));
+  assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('Haste: avaliação'));
   form.disassemblyChecklist[0].confirmedAt = '2026-01-01T12:00:00+00:00';
-  assert.equal(getMissingServiceEntryFields(form, 2).length, 0);
+  assert.equal(getMissingServiceEntryFields(form, 'desmontagem').length, 0);
 });
 
 test('legacy advanced orders and non-cylinder orders need no new checklist', () => {
-  assert.equal(getMissingServiceEntryFields({ ...prepared(), stage: 'orcamento', disassemblyOperator: '' }, 2).length, 0);
-  assert.equal(getMissingServiceEntryFields({ ...prepared(), orderType: 'Acumulador' }, 2).length, 0);
+  assert.equal(getMissingServiceEntryFields({ ...prepared(), stage: 'orcamento', disassemblyOperator: '' }, 'desmontagem').length, 0);
+  assert.equal(getMissingServiceEntryFields({ ...prepared(), orderType: 'Acumulador' }, 'desmontagem').length, 0);
+});
+
+test('budget advancement requires an item and positive quantity for every nonconforming component', () => {
+  const form = {
+    disassemblyChecklist: [
+      { component: 'Haste', status: 'Não conforme', budgetItem: 'Haste nova', budgetQuantity: '1', stockReceived: false },
+      {
+        component: 'Vedação',
+        status: 'Não conforme',
+        budgetItems: [
+          { budgetItem: 'Retentor', budgetQuantity: '1' },
+          { budgetItem: 'Anel O-ring', budgetQuantity: '2' },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), '');
+
+  form.disassemblyChecklist[1].budgetItems[1].budgetQuantity = '0';
+  assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), 'Vedação: quantidade');
+
+  form.disassemblyChecklist[1].budgetItems[1] = { budgetItem: '', budgetQuantity: '2' };
+  assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), 'Vedação: item do orçamento');
 });

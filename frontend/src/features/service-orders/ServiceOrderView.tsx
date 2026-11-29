@@ -30,6 +30,7 @@ import { ServiceOrderIdentificationStep } from './stages/IdentificationStep';
 import { ServiceOrderDisassemblyStep } from './stages/DisassemblyStep';
 import { ServiceOrderBudgetStep } from './stages/BudgetStep';
 import { ServiceOrderRepairStep } from './stages/RepairStep';
+import { can } from '../auth/security/capabilities';
 
 const getFileFingerprint = async (fileOrBlob) => {
   const digest = await crypto.subtle.digest('SHA-256', await fileOrBlob.arrayBuffer());
@@ -50,18 +51,12 @@ const getBudgetSnapshot = (entry) =>
     })),
   );
 
-const scopeStagesForRole = (availableStages, role) =>
-  role === 'commercial'
-    ? availableStages.map((stage) => ({
-        ...stage,
-        canView: stage.id === 'orcamento',
-        canEdit: stage.id === 'orcamento',
-        canComplete: stage.id === 'orcamento',
-        canAdvanceTo: stage.id === 'orcamento',
-      }))
-    : availableStages;
-
-export const ServiceOrderView = ({ userRole = '' }) => {
+export const ServiceOrderView = ({ user }) => {
+  const canCreateOrder = can(user, 'service.create');
+  const canEditBudget = can(user, 'service.budget.update');
+  const canEditAssignedOrders = can(user, 'service.edit_assigned');
+  const isBudgetOnlyUser = canEditBudget && !canEditAssignedOrders;
+  const canViewOrders = can(user, 'service.view_assigned') || can(user, 'service.view_status');
   const showDevGuides = useLocalDevelopment();
   const [form, setForm] = useState(() => createEmptyServiceEntry());
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
@@ -88,7 +83,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
       .then(([loadedEntries, loadedStages]) => {
         if (!active) return;
         setEntries(loadedEntries);
-        setStages(scopeStagesForRole(loadedStages.length > 0 ? loadedStages : SERVICE_ENTRY_DEFAULT_STAGES, userRole));
+        setStages(loadedStages.length > 0 ? loadedStages : SERVICE_ENTRY_DEFAULT_STAGES);
       })
       .catch(() => {
         if (active) setError('Não foi possível carregar as ordens do servidor.');
@@ -99,7 +94,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     return () => {
       active = false;
     };
-  }, [userRole]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!error) return undefined;
@@ -171,7 +166,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
   };
 
   const validateStep = () => {
-    const missing = getMissingServiceEntryFields(form, step);
+    const missing = getMissingServiceEntryFields(form, stages[step]?.id);
 
     if (missing.length) {
       setError(`Para avançar, complete: ${missing.join(', ')}.`);
@@ -409,7 +404,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
   };
 
   const advance = async () => {
-    if (step === 3) setHighlightMissingStock(true);
+    if (step === budgetStepIndex) setHighlightMissingStock(true);
     if (!validateStep()) return;
     if (step === stages.length - 1) {
       if (await persistEntry('Finalizado')) setError('');
@@ -419,7 +414,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     const canAdvanceToNextStep = nextStep < stages.length && nextStep <= progressStep + 1 && currentStep.canAdvanceTo !== false;
     if (await persistEntry(undefined, canAdvanceToNextStep ? nextStep : step)) {
       if (!canAdvanceToNextStep) return;
-      if (userRole !== 'commercial') setStep(nextStep);
+      if (!isBudgetOnlyUser) setStep(nextStep);
     }
   };
 
@@ -432,7 +427,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     setError('');
     setOpeningOrderId(entry.id);
     try {
-      const detail = userRole === 'commercial' ? await getServiceEntry(entry.id) : entry;
+      const detail = await getServiceEntry(entry.id);
       setInvoiceFileIsExisting(false);
       const emptyEntry = createEmptyServiceEntry();
 
@@ -462,7 +457,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
       });
       savedBudgetSnapshotRef.current = getBudgetSnapshot({ ...detail, disassemblyChecklist });
       setStep(
-        userRole === 'commercial'
+        isBudgetOnlyUser
           ? getServiceEntryStageIndex(stages, 'orcamento')
           : getServiceEntryStageIndex(stages, detail.availableThroughStage || detail.stage),
       );
@@ -509,14 +504,16 @@ export const ServiceOrderView = ({ userRole = '' }) => {
   };
 
   const currentStep = stages[step] || { label: '', status: '' };
-  const canEditCurrentStep = currentStep.canEdit !== false && !(userRole === 'commercial' && form.id && form.stage !== 'orcamento');
-  const currentStepMissingFields = getMissingServiceEntryFields(form, step);
-  const canAdvanceCurrentStep = canEditCurrentStep && currentStep.canAdvanceTo !== false && step !== 4 && currentStepMissingFields.length === 0;
+  const canEditCurrentStep = currentStep.canEdit !== false;
+  const currentStepMissingFields = getMissingServiceEntryFields(form, currentStep.id);
+  const budgetStepIndex = getServiceEntryStageIndex(stages, 'orcamento');
+  const canAdvanceCurrentStep =
+    canEditCurrentStep && currentStep.canAdvanceTo !== false && currentStep.id !== 'reparo' && currentStepMissingFields.length === 0;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
 
   useEffect(() => {
-    if (userRole !== 'commercial' || !form.id || form.stage !== 'orcamento' || step !== 3 || !canEditCurrentStep || saving) return undefined;
+    if (!canEditBudget || !form.id || form.stage !== 'orcamento' || step !== budgetStepIndex || !canEditCurrentStep || saving) return undefined;
 
     const snapshot = getBudgetSnapshot(form);
     if (snapshot === savedBudgetSnapshotRef.current) return undefined;
@@ -526,7 +523,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
       void persistEntryRef.current(undefined, step, {}, { silent: true, optimistic: true });
     }, 700);
     return () => window.clearTimeout(timeoutId);
-  }, [form, step, userRole, canEditCurrentStep, saving]);
+  }, [form, step, budgetStepIndex, canEditBudget, canEditCurrentStep, saving]);
 
   const changeStep = (nextStep) => {
     if (nextStep <= visibleProgressStep && stages[nextStep]?.canView) {
@@ -539,7 +536,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     <div className="p-4 md:p-6 space-y-5 service-entry-page">
       {showDevGuides && (
         <LizyReferenceCard
-          source="Serviços → Desmontagem → Criar Ordem"
+          source="Serviços → Ordens de serviço"
           detail="Fluxo operacional da chegada à expedição; fotos e registros ficam salvos no sistema."
         />
       )}
@@ -548,11 +545,11 @@ export const ServiceOrderView = ({ userRole = '' }) => {
         <div className="flex-1 min-w-0">
           <div className="service-entry-kicker">Ciclo operacional · Entrada</div>
 
-          <h1>{form.id ? form.orderNumber : ['mechanic', 'commercial'].includes(userRole) ? 'Ordens de serviço' : 'Criar ordem de serviço'}</h1>
+          <h1>{form.id ? form.orderNumber : canViewOrders && !canCreateOrder ? 'Ordens de serviço' : 'Criar ordem de serviço'}</h1>
 
           <p>
-            {['mechanic', 'commercial'].includes(userRole) && !form.id
-              ? userRole === 'commercial'
+            {canViewOrders && !canCreateOrder && !form.id
+              ? isBudgetOnlyUser
                 ? 'Consulte as ordens de serviço em acompanhamento.'
                 : 'Selecione uma OS existente na tabela para acompanhar ou atualizar.'
               : 'Registre a entrada da peça ou equipamento e reúna as informações necessárias antes da peritagem.'}
@@ -560,7 +557,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
         </div>
 
         <div className="service-entry-hero-controls">
-          {showDevGuides && userRole !== 'mechanic' && (
+          {showDevGuides && canCreateOrder && (
             <button type="button" className="btn btn-ghost service-entry-demo-fill" onClick={fillDemo}>
               Preencher exemplo DEV
             </button>
@@ -675,7 +672,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                         </small>
                       </td>
                       <td>
-                        {userRole === 'commercial' ? (
+                        {isBudgetOnlyUser ? (
                           <button
                             type="button"
                             className="btn btn-ghost service-entry-open"
@@ -715,46 +712,48 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                                 ×
                               </button>
                             )}
-                            <button
-                              type="button"
-                              className="service-entry-delete w-9 h-9 !p-0 inline-flex items-center justify-center"
-                              aria-label={`Excluir OS ${entry.orderNumber}`}
-                              title={`Excluir OS ${entry.orderNumber}`}
-                              disabled={deletingOrderId === entry.id}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                deleteEntry(entry);
-                              }}
-                            >
-                              {deletingOrderId === entry.id ? (
-                                <span aria-hidden="true">…</span>
-                              ) : (
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="1.8"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 6h18" />
-                                  <path d="M8 6V4h8v2" />
-                                  <path d="M7 6l1 14h8l1-14" />
-                                  <path d="M10 10v6" />
-                                  <path d="M14 10v6" />
-                                </svg>
-                              )}
-                            </button>
+                            {canEditAssignedOrders && (
+                              <button
+                                type="button"
+                                className="service-entry-delete w-9 h-9 !p-0 inline-flex items-center justify-center"
+                                aria-label={`Excluir OS ${entry.orderNumber}`}
+                                title={`Excluir OS ${entry.orderNumber}`}
+                                disabled={deletingOrderId === entry.id}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  deleteEntry(entry);
+                                }}
+                              >
+                                {deletingOrderId === entry.id ? (
+                                  <span aria-hidden="true">…</span>
+                                ) : (
+                                  <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M3 6h18" />
+                                    <path d="M8 6V4h8v2" />
+                                    <path d="M7 6l1 14h8l1-14" />
+                                    <path d="M10 10v6" />
+                                    <path d="M14 10v6" />
+                                  </svg>
+                                )}
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
                     </tr>
                   );
                 })}
-                {['admin', 'pcp'].includes(userRole) && (
+                {canCreateOrder && (
                   <tr
                     className="service-entry-add-row"
                     tabIndex={0}
@@ -800,23 +799,21 @@ export const ServiceOrderView = ({ userRole = '' }) => {
         </div>
       )}
 
-      {['mechanic', 'commercial'].includes(userRole) && !form.id ? (
+      {canViewOrders && !canCreateOrder && !form.id ? (
         <div className="rkm-card p-5 text-sm text-slate-400">
-          {userRole === 'commercial'
-            ? 'A listagem acima mostra as OS disponíveis para consulta.'
-            : 'Selecione uma OS existente para acompanhar ou atualizar.'}
+          {isBudgetOnlyUser ? 'A listagem acima mostra as OS disponíveis para consulta.' : 'Selecione uma OS existente para acompanhar ou atualizar.'}
         </div>
       ) : (
         <>
           <ServiceOrderStepNavigator stages={stages} step={step} progressStep={progressStep} hasEntry={Boolean(form.id)} onChangeStep={changeStep} />
 
-          <div className={`service-entry-step-context${userRole === 'commercial' && step === 3 ? ' has-advance-action' : ''}`}>
+          <div className={`service-entry-step-context${isBudgetOnlyUser && step === budgetStepIndex ? ' has-advance-action' : ''}`}>
             <span>
               ETAPA {step + 1} DE {stages.length}
             </span>
             <strong>{currentStep.label}</strong>
             <span className="service-entry-step-role-badge">{SERVICE_ENTRY_STAGE_RESPONSIBILITIES[currentStep.id] || '—'}</span>
-            {userRole === 'commercial' && step === 3 && (
+            {isBudgetOnlyUser && step === budgetStepIndex && (
               <Tooltip
                 mode="anchor"
                 className="service-entry-context-advance"
@@ -860,7 +857,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
               <ServiceEntrySection title="Entrega">
                 <div className="md:col-span-3 py-4 text-lg font-semibold text-slate-100">Hello World</div>
               </ServiceEntrySection>
-            ) : step === 3 ? (
+            ) : step === budgetStepIndex ? (
               <ServiceOrderBudgetStep
                 form={form}
                 set={set}
@@ -872,7 +869,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
             ) : !canEditCurrentStep ? (
               <ServiceEntrySection
                 title="Etapa somente para consulta"
-                description="Seu cargo pode acompanhar os dados gerais da OS, mas não pode editar o conteúdo desta etapa."
+                description="Você pode acompanhar os dados gerais da OS, mas não pode editar o conteúdo desta etapa."
               >
                 <div className="md:col-span-3 text-sm text-slate-400">Selecione uma etapa permitida para continuar.</div>
               </ServiceEntrySection>
@@ -894,7 +891,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
               />
             ) : null}
             {!canEditCurrentStep ? null : step === 1 ? <ServiceOrderIdentificationStep form={form} set={set} /> : null}
-            {canEditCurrentStep && step === 2 && (
+            {canEditCurrentStep && currentStep.id === 'desmontagem' && (
               <ServiceOrderDisassemblyStep
                 form={form}
                 set={set}
@@ -925,7 +922,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                     Voltar
                   </button>
                 )}
-                {!(userRole === 'commercial' && step === 3) && (
+                {!(isBudgetOnlyUser && step === budgetStepIndex) && (
                   <button
                     type="button"
                     className="btn btn-primary service-entry-save service-entry-action-save"
@@ -936,7 +933,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                     Salvar
                   </button>
                 )}
-                {canAdvanceCurrentStep && !(userRole === 'commercial' && step === 3) && (
+                {canAdvanceCurrentStep && !(isBudgetOnlyUser && step === budgetStepIndex) && (
                   <button
                     type="submit"
                     disabled={saving || uploadingChecklist}

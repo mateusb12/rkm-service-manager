@@ -9,6 +9,7 @@ def price_catalog_client(tmp_path, monkeypatch):
     monkeypatch.setitem(app.config, "DB_PATH", str(tmp_path / "price-catalog.db"))
     monkeypatch.setitem(app.config, "DATABASE_URL", "")
     monkeypatch.setitem(app.config, "APP_ENV", "development")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("AUTH_JWT_SECRET", "test-secret-with-at-least-32-bytes")
     with app.app_context():
         auth_database.create_schema()
@@ -67,7 +68,7 @@ def test_price_catalog_crud_and_service_unit_validation(price_catalog_client):
     assert price_catalog_client.get(f"/price-catalog/{item_id}", headers=headers).status_code == 404
 
 
-def test_price_catalog_allows_material_and_rejects_commercial(price_catalog_client):
+def test_price_catalog_allows_commercial_to_list_and_create_only(price_catalog_client):
     pcp_headers = login(price_catalog_client)
     material = price_catalog_client.post(
         "/price-catalog",
@@ -77,8 +78,26 @@ def test_price_catalog_allows_material_and_rejects_commercial(price_catalog_clie
     assert material.status_code == 201
 
     commercial_headers = login(price_catalog_client, "comercial@rkm.com.br")
-    assert price_catalog_client.get("/price-catalog", headers=commercial_headers).status_code == 403
-    assert price_catalog_client.post("/price-catalog", headers=commercial_headers, json=catalog_payload()).status_code == 403
+    listed = price_catalog_client.get("/price-catalog", headers=commercial_headers)
+    assert listed.status_code == 200
+    assert {item["name"] for item in listed.json} == {"Gaxeta"}
+
+    created = price_catalog_client.post(
+        "/price-catalog", headers=commercial_headers, json=catalog_payload()
+    )
+    assert created.status_code == 201
+    assert price_catalog_client.get(
+        f"/price-catalog/{created.json['id']}", headers=commercial_headers
+    ).status_code == 200
+
+    assert price_catalog_client.put(
+        f"/price-catalog/{created.json['id']}",
+        headers=commercial_headers,
+        json=catalog_payload(name="Alterado"),
+    ).status_code == 403
+    assert price_catalog_client.delete(
+        f"/price-catalog/{created.json['id']}", headers=commercial_headers
+    ).status_code == 403
 
 
 def test_price_catalog_is_documented_in_openapi(price_catalog_client):

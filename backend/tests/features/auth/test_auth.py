@@ -10,7 +10,9 @@ from features.auth.repository import auth_database, password_hash, session, veri
 def auth_client(tmp_path, monkeypatch):
     database_path = tmp_path / "auth.db"
     monkeypatch.setitem(app.config, "DB_PATH", str(database_path))
+    monkeypatch.setitem(app.config, "DATABASE_URL", "")
     monkeypatch.setitem(app.config, "APP_ENV", "development")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("AUTH_JWT_SECRET", "test-secret-with-at-least-32-bytes")
     monkeypatch.setenv("DUMMY_PASSWORD_PCP", "Rkm@123456")
     with app.app_context():
@@ -194,7 +196,6 @@ def test_auth_contract(auth_client, subtests):
             "admin": ["*"],
             "mechanic": [
                 "service.view_assigned",
-                "service.create",
                 "service.edit_assigned",
                 "authorization.request",
                 "dashboard.mybench",
@@ -213,7 +214,13 @@ def test_auth_contract(auth_client, subtests):
                     "files.view",
                     "files.manage",
             ],
-            "commercial": ["dashboard.view"],
+            "commercial": [
+                "dashboard.view",
+                "service.view_status",
+                "service.budget.update",
+                "price_catalog.view",
+                "price_catalog.create",
+            ],
         }
 
     with subtests.test(msg="1.8 token Bearer inválido deve ser rejeitado"):

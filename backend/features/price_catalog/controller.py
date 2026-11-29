@@ -47,7 +47,7 @@ def list_items():
 @PRICE_CATALOG_BLUEPRINT.get("/<item_id>")
 @PRICE_CATALOG_BLUEPRINT.doc(summary="Consulta um item do catálogo")
 @PRICE_CATALOG_BLUEPRINT.response(200, PriceCatalogOpenAPISchema)
-@require_specific_permission("price_catalog.manage")
+@require_one_of_permissions("price_catalog.view", "price_catalog.manage")
 def get_item(item_id: str):
     parsed_id = _item_id(item_id)
     if parsed_id is None:

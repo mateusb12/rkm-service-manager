@@ -5,6 +5,7 @@ export type AuthUser = {
   role: string;
   roleLabel: string;
   permissions: string[];
+  capabilities: string[];
 };
 
 export type ActiveUser = Pick<AuthUser, 'id' | 'email' | 'name' | 'role' | 'roleLabel'>;

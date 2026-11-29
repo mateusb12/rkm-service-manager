@@ -29,7 +29,6 @@ from .repository import find_service_order, list_service_orders, save_service_or
 from .schema import ServiceOrderInputSchema, normalize_order_number
 from .serialization import (
     serialize_service_order,
-    serialize_service_order_summary,
     serialize_service_order_stage_catalog,
 )
 from .stages import parse_stage
@@ -96,14 +95,7 @@ def list_orders():
     try:
         orders = list_service_orders(database, request.args.get("status", "").strip())
         role = g.current_user.role
-        return jsonify(
-            [
-                serialize_service_order(order, role)
-                if role in {"admin", "mechanic", "pcp", "commercial"}
-                else serialize_service_order_summary(order)
-                for order in orders
-            ]
-        )
+        return jsonify([serialize_service_order(order, role) for order in orders])
     finally:
         database.close()
 

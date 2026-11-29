@@ -9,14 +9,6 @@ export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, subpageT
   const localDevelopmentEnabled = useLocalDevelopment();
   const labels = {
     dashboard: 'Painel',
-    supervisor: 'Visão do Supervisor',
-    quality: 'Visão da Qualidade',
-    it001: 'IT001 — Bexiga',
-    it002: 'IT002 — Pistão',
-    pendencies: 'Pendências',
-    evidences: 'Evidências',
-    summary: 'Resumo / Laudo',
-    authHistory: 'Histórico de autorizações',
   };
   return React.createElement(
     'header',

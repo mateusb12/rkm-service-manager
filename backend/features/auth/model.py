@@ -15,6 +15,23 @@ ROLE_PERMISSIONS = {
     "commercial": ["dashboard.view", "service.view_status", "service.budget.update", "price_catalog.view", "price_catalog.create"],
 }
 
+ROLE_CAPABILITIES = {
+    "admin": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap", "ui.files", "ui.users", "ui.pcp_clients",
+        "ui.price_catalog", "ui.populator",
+    ],
+    "mechanic": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap",
+    ],
+    "pcp": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap", "ui.pcp_clients", "ui.price_catalog",
+    ],
+    "commercial": ["ui.dashboard", "ui.receiving", "ui.price_catalog"],
+}
+
 ROLE_LABELS = {"admin": "Admin", "mechanic": "Mecânico", "pcp": "PCP", "commercial": "Comercial"}
 ADMIN_ROLE_LABELS = {"admin": "Administrador", "pcp": "PCP", "mechanic": "Mecânico", "commercial": "Comercial"}
 
@@ -55,7 +72,8 @@ class AuthSession(Base):
 
 def serialize_user(user: User) -> dict[str, Any] | None:
     permissions = ROLE_PERMISSIONS.get(user.role)
-    if permissions is None:
+    capabilities = ROLE_CAPABILITIES.get(user.role)
+    if permissions is None or capabilities is None:
         return None
     return {
         "id": user.id,
@@ -64,6 +82,7 @@ def serialize_user(user: User) -> dict[str, Any] | None:
         "role": user.role,
         "roleLabel": ROLE_LABELS[user.role],
         "permissions": permissions,
+        "capabilities": capabilities,
     }
 
 

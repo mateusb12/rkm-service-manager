@@ -23,9 +23,17 @@ INITIAL_STAGES = {
 
 MECHANIC_EDITABLE_STAGE = ServiceOrderStage.DESMONTAGEM
 MECHANIC_REPAIR_STAGE = ServiceOrderStage.REPARO
+STAGE_SECTIONS = {
+    ServiceOrderStage.RECEBIMENTO: ServiceOrderSection.RECEBIMENTO,
+    ServiceOrderStage.IDENTIFICACAO: ServiceOrderSection.IDENTIFICACAO,
+    ServiceOrderStage.DESMONTAGEM: ServiceOrderSection.DESMONTAGEM,
+    ServiceOrderStage.ORCAMENTO: ServiceOrderSection.ORCAMENTO,
+    ServiceOrderStage.REPARO: ServiceOrderSection.REPARO,
+    ServiceOrderStage.ENTREGA: ServiceOrderSection.ENTREGA,
+}
 
 
-def can_view_service_order_details(role: str, stage: ServiceOrderStage) -> bool:
+def can_view_service_order_stage(role: str, stage: ServiceOrderStage) -> bool:
     if role == "admin":
         return True
     if role == "commercial":
@@ -33,6 +41,36 @@ def can_view_service_order_details(role: str, stage: ServiceOrderStage) -> bool:
     if role == "mechanic":
         return stage not in INITIAL_STAGES
     return role == "pcp" and stage in INITIAL_STAGES
+
+
+def can_edit_service_order_stage(role: str, stage: ServiceOrderStage) -> bool:
+    if role == "admin":
+        return True
+    if role == "commercial":
+        return stage == ServiceOrderStage.ORCAMENTO
+    if role == "mechanic":
+        return stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE}
+    return role == "pcp" and stage in INITIAL_STAGES
+
+
+def can_advance_service_order_from(role: str, stage: ServiceOrderStage) -> bool:
+    if role == "admin":
+        return True
+    if role == "commercial":
+        return stage == ServiceOrderStage.ORCAMENTO
+    if role == "mechanic":
+        return stage == MECHANIC_EDITABLE_STAGE
+    return role == "pcp" and stage in (INITIAL_STAGES | {ServiceOrderStage.DESMONTAGEM})
+
+
+def service_order_stage_capabilities(role: str, stage: ServiceOrderStage) -> dict[str, bool]:
+    can_edit = can_edit_service_order_stage(role, stage)
+    return {
+        "canView": can_view_service_order_stage(role, stage),
+        "canEdit": can_edit,
+        "canComplete": can_edit,
+        "canAdvanceTo": can_advance_service_order_from(role, stage),
+    }
 
 
 def can_create_service_order(role: str, stage: ServiceOrderStage) -> bool:
@@ -71,20 +109,8 @@ def can_update_service_order(
 
 
 def visible_sections(role: str) -> set[ServiceOrderSection]:
-    if role == "admin":
-        return set(ServiceOrderSection)
-    if role == "commercial":
-        return {ServiceOrderSection.ORCAMENTO}
-    if role == "mechanic":
-        return {
-            ServiceOrderSection.DESMONTAGEM,
-            ServiceOrderSection.ORCAMENTO,
-            ServiceOrderSection.REPARO,
-            ServiceOrderSection.ENTREGA,
-        }
-    if role == "pcp":
-        return {
-            ServiceOrderSection.RECEBIMENTO,
-            ServiceOrderSection.IDENTIFICACAO,
-        }
-    return set()
+    return {
+        section
+        for stage, section in STAGE_SECTIONS.items()
+        if can_view_service_order_stage(role, stage)
+    }

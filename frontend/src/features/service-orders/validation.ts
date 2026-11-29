@@ -1,51 +1,51 @@
-import { isCylinderOrderType } from './model';
+import { getServiceOrderBudgetLines, isCylinderOrderType } from './model';
 
 const REQUIRED_FIELDS_BY_STAGE = {
-  0: [
+  recebimento: [
     ['orderNumber', 'Nº da OS'],
     ['clientId', 'Cliente'],
     ['client', 'Cliente'],
   ],
-  1: [
+  identificacao: [
     ['orderType', 'Categoria do equipamento'],
     ['equipment', 'Equipamento'],
     ['arrivalMethod', 'Como chegou'],
     ['receivedBy', 'Responsável pelo recebimento'],
   ],
-  2: [['disassemblyOperator', 'Responsável pela desmontagem']],
-  3: [],
-  5: [['dispatchMethod', 'Forma de entrega']],
+  desmontagem: [['disassemblyOperator', 'Responsável pela desmontagem']],
+  orcamento: [],
+  entrega: [['dispatchMethod', 'Forma de entrega']],
 };
 
-export const getMissingServiceEntryFields = (form, stageIndex) => {
+export const getMissingServiceEntryFields = (form, stageId) => {
   if (
-    stageIndex === 2 &&
+    stageId === 'desmontagem' &&
     isCylinderOrderType(form.orderType) &&
     !form.disassemblyTimingVersion &&
     ['orcamento', 'reparo', 'entrega'].includes(form.stage)
   )
     return [];
-  const missing = (REQUIRED_FIELDS_BY_STAGE[stageIndex] || []).filter(([key]) => !String(form[key] || '').trim()).map(([, label]) => label);
+  const missing = (REQUIRED_FIELDS_BY_STAGE[stageId] || []).filter(([key]) => !String(form[key] || '').trim()).map(([, label]) => label);
 
-  if (stageIndex === 3) {
+  if (stageId === 'orcamento') {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
     checklist
       .filter((item) => item.status === 'Não conforme')
       .forEach((item) => {
-        const lines = item.component === 'Vedação' && Array.isArray(item.budgetItems) && item.budgetItems.length > 0 ? item.budgetItems : [item];
-        const budgetLines = lines.filter((line) => String(line.budgetItem || '').trim());
+        const budgetLines = getServiceOrderBudgetLines(item);
+        const namedBudgetLines = budgetLines.filter((line) => String(line.budgetItem || '').trim());
 
-        if (budgetLines.length === 0) {
+        if (namedBudgetLines.length === 0 || namedBudgetLines.length !== budgetLines.length) {
           missing.push(`${item.component}: item do orçamento`);
           return;
         }
-        if (budgetLines.some((line) => !Number.isFinite(Number(line.budgetQuantity)) || Number(line.budgetQuantity) <= 0)) {
+        if (namedBudgetLines.some((line) => !Number.isFinite(Number(line.budgetQuantity)) || Number(line.budgetQuantity) <= 0)) {
           missing.push(`${item.component}: quantidade`);
         }
       });
   }
 
-  if (stageIndex === 2 && isCylinderOrderType(form.orderType)) {
+  if (stageId === 'desmontagem' && isCylinderOrderType(form.orderType)) {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
     const selectedComponents = Array.isArray(form.cylinderOptionalItems) ? form.cylinderOptionalItems : [];
     if (!form.disassemblyTimingVersion) missing.push('início da desmontagem');
@@ -60,7 +60,7 @@ export const getMissingServiceEntryFields = (form, stageIndex) => {
     });
   }
 
-  if (stageIndex === 2 && isCylinderOrderType(form.orderType)) {
+  if (stageId === 'desmontagem' && isCylinderOrderType(form.orderType)) {
     [
       ['cylinderInternalDiameter', 'Diâmetro interno do cilindro'],
       ['cylinderExternalDiameter', 'Diâmetro externo do cilindro'],

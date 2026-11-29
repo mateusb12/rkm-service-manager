@@ -5,6 +5,7 @@ import { mapServiceEntryToDashboardService } from './model';
 import { PriorityTag, StatusTag } from '../../shared/ui/tags';
 import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
+import { can } from '../auth/security/capabilities';
 
 const KPICard = ({ label, value, hint, accent, icon }) => (
   <div className="rkm-card kpi-card">
@@ -17,7 +18,7 @@ const KPICard = ({ label, value, hint, accent, icon }) => (
   </div>
 );
 
-export const DashboardView = ({ onOpenServiceEntry, userRole = '' }) => {
+export const DashboardView = ({ onOpenServiceEntry, user }) => {
   const showDevGuides = useLocalDevelopment();
   const [entries, setEntries] = useState([]);
   const [stages, setStages] = useState([]);
@@ -68,7 +69,7 @@ export const DashboardView = ({ onOpenServiceEntry, userRole = '' }) => {
           <h1 className="text-xl md:text-2xl font-semibold">Visão geral das OS</h1>
           <p className="operations-description">Acompanhe as ordens cadastradas em Criar ordem de serviço, com status, responsável e etapa atual.</p>
         </div>
-        {userRole !== 'commercial' && (
+        {can(user, 'service.create') && (
           <div className="operations-actions">
             <div className="operations-actions-title">Ação rápida</div>
             <button className="btn btn-primary operations-new" onClick={onOpenServiceEntry}>

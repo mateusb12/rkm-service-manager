@@ -7,7 +7,7 @@ from datetime import timezone
 
 from .model import ServiceOrder
 from ..file_storage.model import serialize_file
-from .policy import MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE, ServiceOrderSection, visible_sections
+from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
 from .stages import SERVICE_ORDER_STAGES, STAGE_LABELS, STAGE_STATUSES, ServiceOrderStage
 
 
@@ -16,33 +16,13 @@ def _utc_iso(value):
 
 
 def serialize_service_order_stage_catalog(role: str) -> list[dict[str, Any]]:
-    initial_stage_ids = {ServiceOrderStage.RECEBIMENTO, ServiceOrderStage.IDENTIFICACAO}
-    can_access_all = role == "admin"
-    can_create_or_update = role in {"admin", "mechanic", "pcp"}
-
     return [
         {
             "id": stage.value,
             "label": STAGE_LABELS[stage],
             "status": STAGE_STATUSES[stage],
             "position": position,
-            "canView": can_access_all
-            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
-            or (role == "mechanic" and stage not in initial_stage_ids)
-            or (role == "pcp" and stage in initial_stage_ids),
-            "canEdit": can_access_all
-            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
-            or (role == "mechanic" and stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE})
-            or (role == "pcp" and stage in initial_stage_ids),
-            "canComplete": can_access_all
-            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
-            or (role == "mechanic" and stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE})
-            or (role == "pcp" and stage in initial_stage_ids),
-            "canAdvanceTo": (can_create_or_update and (
-                can_access_all
-                or (role == "pcp" and (stage in initial_stage_ids or stage == ServiceOrderStage.DESMONTAGEM))
-                or (role == "mechanic" and stage == MECHANIC_EDITABLE_STAGE)
-            )) or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO),
+            **service_order_stage_capabilities(role, stage),
         }
         for position, stage in enumerate(SERVICE_ORDER_STAGES, start=1)
     ]

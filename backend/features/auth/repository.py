@@ -180,6 +180,7 @@ def create_access_token(user: dict[str, Any], expires_at: int) -> str:
     claims = {
         "email": user["email"], "name": user["name"], "role": user["role"],
         "roleLabel": user["roleLabel"], "permissions": user["permissions"],
+        "capabilities": user["capabilities"],
         "iss": AUTH_ISSUER, "sub": user["id"], "aud": AUTH_AUDIENCE,
         "exp": expires_at, "iat": issued_at, "nbf": issued_at,
         "jti": f"{user['id']}-{time.time_ns()}",
