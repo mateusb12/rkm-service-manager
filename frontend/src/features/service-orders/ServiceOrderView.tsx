@@ -233,11 +233,16 @@ export const ServiceOrderView = ({ user }) => {
       const next = [persistedEntry, ...entries.filter((item) => item.id !== normalizedId)];
       setEntries(next);
       if (!optimistic) {
-        setForm((previous) => ({
-          ...previous,
-          ...persistedEntry,
-          photos: { ...previous.photos, ...(persistedEntry.photos || {}) },
-        }));
+        setForm((previous) => {
+          const budgetChangedWhileSaving = getBudgetSnapshot(previous) !== getBudgetSnapshot(entry);
+
+          return {
+            ...previous,
+            ...persistedEntry,
+            ...(budgetChangedWhileSaving ? { disassemblyChecklist: previous.disassemblyChecklist } : {}),
+            photos: { ...previous.photos, ...(persistedEntry.photos || {}) },
+          };
+        });
       } else if (persistedEntry.updatedAt) {
         setForm((previous) => ({ ...previous, updatedAt: persistedEntry.updatedAt }));
       }
