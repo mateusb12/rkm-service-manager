@@ -25,9 +25,11 @@ const PRICE_CATALOG_TYPE_ICONS: Partial<Record<PriceCatalogItem['type'], string>
 type Props = {
   page?: PriceCatalogPage;
   onPageChange?: (page: PriceCatalogPage) => void;
+  readOnly?: boolean;
+  canCreate?: boolean;
 };
 
-export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) {
+export function PriceCatalogView({ page: controlledPage, onPageChange, readOnly = false, canCreate = false }: Props) {
   const [items, setItems] = useState<PriceCatalogItem[]>([]);
   const [internalPage, setInternalPage] = useState<PriceCatalogPage>({ mode: 'list' });
   const [search, setSearch] = useState('');
@@ -75,6 +77,7 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
   }
 
   function openEdit(itemId: number) {
+    if (readOnly) return;
     setSuccess('');
     setActionError('');
     changePage({ mode: 'edit', itemId });
@@ -86,6 +89,7 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
   }
 
   async function saveItem(input: PriceCatalogInput, itemId: number | null) {
+    if ((itemId && readOnly) || (!itemId && readOnly && !canCreate)) return;
     const saved = itemId ? await updatePriceCatalogItem(itemId, input) : await createPriceCatalogItem(input);
     setItems((previous) => (itemId ? previous.map((item) => (item.id === itemId ? saved : item)) : [...previous, saved]));
     setSuccess(itemId ? 'Cadastro atualizado com sucesso.' : 'Cadastro criado com sucesso.');
@@ -106,6 +110,30 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
   }
 
   if (page.mode !== 'list') {
+    if (page.mode === 'create' && readOnly && !canCreate) {
+      return (
+        <main className="p-4 md:p-6">
+          <section className="rkm-card space-y-4 p-6">
+            <h1 className="text-xl font-semibold text-slate-100">Acesso não permitido</h1>
+            <button type="button" className="btn btn-primary" onClick={returnToList}>
+              Voltar para tabela de preços
+            </button>
+          </section>
+        </main>
+      );
+    }
+    if (page.mode === 'edit' && readOnly) {
+      return (
+        <main className="p-4 md:p-6">
+          <section className="rkm-card space-y-4 p-6">
+            <h1 className="text-xl font-semibold text-slate-100">Edição não permitida</h1>
+            <button type="button" className="btn btn-primary" onClick={returnToList}>
+              Voltar para tabela de preços
+            </button>
+          </section>
+        </main>
+      );
+    }
     const editingItem = page.mode === 'edit' ? items.find((item) => item.id === page.itemId) : undefined;
     if (page.mode === 'edit' && !editingItem) {
       return (
@@ -132,9 +160,11 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
           <h1 className="mt-2 text-2xl font-semibold text-slate-100">Tabela de preços</h1>
           <p className="mt-2 text-sm text-slate-400">Materiais e serviços com preço de venda em BRL.</p>
         </div>
-        <button type="button" className="btn btn-primary shrink-0 justify-center" onClick={openCreate} disabled={loading}>
-          <span aria-hidden="true">＋</span> Novo cadastro
-        </button>
+        {(!readOnly || canCreate) && (
+          <button type="button" className="btn btn-primary shrink-0 justify-center" onClick={openCreate} disabled={loading}>
+            <span aria-hidden="true">＋</span> Novo cadastro
+          </button>
+        )}
       </section>
 
       {success && <Feedback kind="success" message={success} onDismiss={() => setSuccess('')} />}
@@ -166,9 +196,21 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
           visibleItems.length === 0
             ? {
                 title: 'Nenhum cadastro encontrado',
-                description: search.trim() ? 'Tente outro termo de pesquisa.' : 'Cadastre o primeiro item para começar.',
-                actionLabel: search.trim() ? 'Limpar pesquisa' : 'Novo cadastro',
-                onAction: search.trim() ? () => setSearch('') : openCreate,
+                description: search.trim()
+                  ? 'Tente outro termo de pesquisa.'
+                  : readOnly
+                    ? 'Nenhum item cadastrado ainda.'
+                    : 'Cadastre o primeiro item para começar.',
+                ...(!readOnly && {
+                  actionLabel: search.trim() ? 'Limpar pesquisa' : 'Novo cadastro',
+                  onAction: search.trim() ? () => setSearch('') : openCreate,
+                }),
+                ...(readOnly &&
+                  canCreate &&
+                  !search.trim() && {
+                    actionLabel: 'Novo cadastro',
+                    onAction: openCreate,
+                  }),
               }
             : undefined
         }
@@ -182,6 +224,7 @@ export function PriceCatalogView({ page: controlledPage, onPageChange }: Props) 
             onDelete={setPendingDeleteId}
             onConfirmDelete={(id) => void deleteItem(id)}
             onCancelDelete={() => setPendingDeleteId(null)}
+            readOnly={readOnly}
           />
         )}
       </CrudTable>
@@ -196,6 +239,7 @@ function CatalogTable({
   onDelete,
   onConfirmDelete,
   onCancelDelete,
+  readOnly,
 }: {
   items: PriceCatalogItem[];
   pendingDeleteId: number | null;
@@ -203,6 +247,7 @@ function CatalogTable({
   onDelete: (id: number) => void;
   onConfirmDelete: (id: number) => void;
   onCancelDelete: () => void;
+  readOnly: boolean;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -213,7 +258,7 @@ function CatalogTable({
             <th className="px-5 py-4 text-left font-medium">Tipo</th>
             <th className="px-5 py-4 text-left font-medium">Unidade</th>
             <th className="px-5 py-4 text-center font-medium">Preço</th>
-            <th className="px-5 py-4 text-right font-medium">Ações</th>
+            {!readOnly && <th className="px-5 py-4 text-right font-medium">Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -239,21 +284,23 @@ function CatalogTable({
                 <RainbowBadge colorKey={item.unit}>{item.unit}</RainbowBadge>
               </td>
               <td className="px-5 py-4 text-center font-medium text-slate-100">{formatPriceCents(item.unitPriceCents)}</td>
-              <td className="px-5 py-4 text-right">
-                {pendingDeleteId === item.id ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="text-xs text-rose-300">Confirmar?</span>
-                    <button type="button" className="text-xs text-rose-300 hover:text-rose-200" onClick={() => onConfirmDelete(item.id)}>
-                      Excluir
-                    </button>
-                    <button type="button" className="text-xs text-slate-400 hover:text-slate-200" onClick={onCancelDelete}>
-                      Cancelar
-                    </button>
-                  </span>
-                ) : (
-                  <CrudTableActions onEdit={() => onEdit(item.id)} onDelete={() => onDelete(item.id)} />
-                )}
-              </td>
+              {!readOnly && (
+                <td className="px-5 py-4 text-right">
+                  {pendingDeleteId === item.id ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-xs text-rose-300">Confirmar?</span>
+                      <button type="button" className="text-xs text-rose-300 hover:text-rose-200" onClick={() => onConfirmDelete(item.id)}>
+                        Excluir
+                      </button>
+                      <button type="button" className="text-xs text-slate-400 hover:text-slate-200" onClick={onCancelDelete}>
+                        Cancelar
+                      </button>
+                    </span>
+                  ) : (
+                    <CrudTableActions onEdit={() => onEdit(item.id)} onDelete={() => onDelete(item.id)} />
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

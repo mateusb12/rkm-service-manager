@@ -29,19 +29,20 @@ export const getMissingServiceEntryFields = (form, stageIndex) => {
 
   if (stageIndex === 3) {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
-    const budgetLines = checklist
+    checklist
       .filter((item) => item.status === 'Não conforme')
-      .flatMap((item) => {
-        if (Array.isArray(item.budgetItems) && item.budgetItems.length > 0) return item.budgetItems;
-        return item.budgetItem ? [item] : [];
-      })
-      .filter((line) => String(line.budgetItem || '').trim());
+      .forEach((item) => {
+        const lines = item.component === 'Vedação' && Array.isArray(item.budgetItems) && item.budgetItems.length > 0 ? item.budgetItems : [item];
+        const budgetLines = lines.filter((line) => String(line.budgetItem || '').trim());
 
-    if (budgetLines.length === 0) {
-      missing.push('pelo menos 1 item de orçamento');
-    } else if (budgetLines.some((line) => !line.stockReceived)) {
-      missing.push('estoque de todos os itens do orçamento');
-    }
+        if (budgetLines.length === 0) {
+          missing.push(`${item.component}: item do orçamento`);
+          return;
+        }
+        if (budgetLines.some((line) => !Number.isFinite(Number(line.budgetQuantity)) || Number(line.budgetQuantity) <= 0)) {
+          missing.push(`${item.component}: quantidade`);
+        }
+      });
   }
 
   if (stageIndex === 2 && isCylinderOrderType(form.orderType)) {

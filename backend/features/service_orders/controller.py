@@ -99,7 +99,7 @@ def list_orders():
         return jsonify(
             [
                 serialize_service_order(order, role)
-                if role in {"admin", "mechanic", "pcp"}
+                if role in {"admin", "mechanic", "pcp", "commercial"}
                 else serialize_service_order_summary(order)
                 for order in orders
             ]
@@ -187,7 +187,7 @@ def create_order():
 
 
 @SERVICE_ORDERS_BLUEPRINT.put("/<order_id>")
-@require_one_of_permissions("service.edit_assigned", "service.update_initial")
+@require_one_of_permissions("service.edit_assigned", "service.update_initial", "service.budget.update")
 def update_order(order_id: str):
     raw_payload = request.get_json(silent=True) or {}
     payload, client_id, invoice_file_id, error = _validated_payload()
@@ -220,7 +220,7 @@ def update_order(order_id: str):
         )
         if invoice_file_id and not invoice_file:
             return jsonify({"error": "invoice_file_not_found"}), 400
-        if g.current_user.role != "mechanic":
+        if g.current_user.role not in {"mechanic", "commercial"}:
             order.client_id = client.id
             order.invoice_file_id = invoice_file.id if invoice_file else None
             order.arrival_method = (

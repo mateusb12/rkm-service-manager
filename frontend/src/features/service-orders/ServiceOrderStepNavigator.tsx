@@ -1,7 +1,7 @@
 export const ServiceOrderStepNavigator = ({ stages, step, progressStep, hasEntry, onChangeStep }) => (
   <div className="service-entry-stepper service-entry-amazon-stepper" aria-label="Etapas do ciclo operacional">
     {stages.map((stage, index) => {
-      const isRoleRestricted = Boolean(hasEntry) && stage.id !== 'entrega' && stage.canView === false;
+      const isRoleRestricted = Boolean(hasEntry) && stage.canView === false;
       const isLocked = index > progressStep || isRoleRestricted;
       const isCurrentLocked = Boolean(hasEntry) && progressStep === index && !stage.canView;
       return (

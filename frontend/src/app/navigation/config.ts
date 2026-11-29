@@ -138,7 +138,7 @@ export const SIDEBAR_ITEMS = [
     label: 'Tabela de preços',
     group: 'Comercial',
     status: 'incomplete',
-    roles: ['admin', 'pcp'],
+    roles: ['admin', 'pcp', 'commercial'],
     icon: 'table-properties',
   },
 

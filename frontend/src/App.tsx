@@ -690,6 +690,8 @@ const App = () => {
       return React.createElement(PriceCatalogView, {
         page: priceCatalogPage,
         onPageChange: setPriceCatalogPage,
+        readOnly: activeRole === 'commercial',
+        canCreate: activeRole === 'commercial',
       });
     }
 

@@ -6,10 +6,10 @@ from flask import jsonify, request
 from flask_smorest import Blueprint
 
 try:
-    from ..auth.controller import require_specific_permission
+    from ..auth.controller import require_one_of_permissions, require_specific_permission
     from ..auth.repository import session
 except ImportError:
-    from features.auth.controller import require_specific_permission
+    from features.auth.controller import require_one_of_permissions, require_specific_permission
     from features.auth.repository import session
 
 from .model import PriceCatalogItem, serialize_price_catalog_item
@@ -36,7 +36,7 @@ def _item_id(value: str) -> int | None:
 @PRICE_CATALOG_BLUEPRINT.get("")
 @PRICE_CATALOG_BLUEPRINT.doc(summary="Lista materiais e serviços")
 @PRICE_CATALOG_BLUEPRINT.response(200, PriceCatalogOpenAPISchema(many=True))
-@require_specific_permission("price_catalog.manage")
+@require_one_of_permissions("price_catalog.view", "price_catalog.manage")
 def list_items():
     return jsonify([
         serialize_price_catalog_item(item)
@@ -64,7 +64,7 @@ def get_item(item_id: str):
 @PRICE_CATALOG_BLUEPRINT.doc(summary="Cria um item no catálogo")
 @PRICE_CATALOG_BLUEPRINT.arguments(PriceCatalogInputSchema, error_status_code=422)
 @PRICE_CATALOG_BLUEPRINT.response(201, PriceCatalogOpenAPISchema)
-@require_specific_permission("price_catalog.manage")
+@require_one_of_permissions("price_catalog.create", "price_catalog.manage")
 def create_item(data):
     database = session()
     try:

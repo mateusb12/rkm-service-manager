@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ArrowLeft, ArrowRight, Check, Plus, Save } from 'lucide-react';
+import { Tooltip } from '../../Tooltip';
 
 import {
   createEmptyServiceEntry,
@@ -13,7 +14,7 @@ import {
   SERVICE_ENTRY_DEFAULT_STAGES,
   SERVICE_ENTRY_STAGE_RESPONSIBILITIES,
 } from './model';
-import { deleteServiceEntry, loadServiceEntries, loadServiceEntryStages, saveServiceEntry } from './service';
+import { deleteServiceEntry, getServiceEntry, loadServiceEntries, loadServiceEntryStages, saveServiceEntry } from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
 import { createDemoServiceEntry } from './demo-fixture';
@@ -35,6 +36,31 @@ const getFileFingerprint = async (fileOrBlob) => {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
+const getBudgetSnapshot = (entry) =>
+  JSON.stringify(
+    (entry.disassemblyChecklist || []).map((item) => ({
+      component: item.component,
+      budgetItem: item.budgetItem,
+      budgetItemId: item.budgetItemId,
+      budgetUnit: item.budgetUnit,
+      budgetUnitPriceCents: item.budgetUnitPriceCents,
+      budgetQuantity: item.budgetQuantity,
+      stockReceived: item.stockReceived,
+      budgetItems: item.budgetItems,
+    })),
+  );
+
+const scopeStagesForRole = (availableStages, role) =>
+  role === 'commercial'
+    ? availableStages.map((stage) => ({
+        ...stage,
+        canView: stage.id === 'orcamento',
+        canEdit: stage.id === 'orcamento',
+        canComplete: stage.id === 'orcamento',
+        canAdvanceTo: stage.id === 'orcamento',
+      }))
+    : availableStages;
+
 export const ServiceOrderView = ({ userRole = '' }) => {
   const showDevGuides = useLocalDevelopment();
   const [form, setForm] = useState(() => createEmptyServiceEntry());
@@ -47,8 +73,11 @@ export const ServiceOrderView = ({ userRole = '' }) => {
   const [highlightMissingStock, setHighlightMissingStock] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [deletingOrderId, setDeletingOrderId] = useState('');
+  const [openingOrderId, setOpeningOrderId] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const persistEntryRef = useRef(null);
+  const savedBudgetSnapshotRef = useRef('');
   const [uploadingChecklist, setUploadingChecklist] = useState(false);
   const uploadingChecklistRef = useRef(false);
 
@@ -59,7 +88,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
       .then(([loadedEntries, loadedStages]) => {
         if (!active) return;
         setEntries(loadedEntries);
-        setStages(loadedStages.length > 0 ? loadedStages : SERVICE_ENTRY_DEFAULT_STAGES);
+        setStages(scopeStagesForRole(loadedStages.length > 0 ? loadedStages : SERVICE_ENTRY_DEFAULT_STAGES, userRole));
       })
       .catch(() => {
         if (active) setError('Não foi possível carregar as ordens do servidor.');
@@ -70,7 +99,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [userRole]);
 
   useEffect(() => {
     if (!error) return undefined;
@@ -152,7 +181,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     return true;
   };
 
-  const persistEntry = async (statusOverride, stepOverride = step, changes = {}) => {
+  const persistEntry = async (statusOverride, stepOverride = step, changes = {}, { silent = false, optimistic = false } = {}) => {
     if (uploadingChecklistRef.current) {
       setError('Aguarde o envio da fotografia antes de salvar ou confirmar.');
       return false;
@@ -192,35 +221,51 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     };
     const previousInvoiceFile = form.id ? entries.find((item) => item.id === form.id)?.invoiceFile : null;
     try {
-      const persistedEntry = await saveServiceEntry(entry, Boolean(form.id));
+      let persistedEntry;
+      try {
+        persistedEntry = await saveServiceEntry(entry, Boolean(form.id));
+      } catch (saveError) {
+        if (!optimistic || saveError.message !== 'stale_service_order') throw saveError;
+
+        const latestEntry = await getServiceEntry(entry.id);
+        if (getBudgetSnapshot(latestEntry) !== savedBudgetSnapshotRef.current) throw saveError;
+
+        persistedEntry = await saveServiceEntry({ ...entry, updatedAt: latestEntry.updatedAt }, true);
+      }
       if (previousInvoiceFile?.key && previousInvoiceFile.key !== persistedEntry.invoiceFile?.key) {
         await deleteFile(previousInvoiceFile.key).catch(() => undefined);
       }
       const next = [persistedEntry, ...entries.filter((item) => item.id !== normalizedId)];
       setEntries(next);
-      setForm((previous) => ({
-        ...previous,
-        ...persistedEntry,
-        photos: { ...previous.photos, ...(persistedEntry.photos || {}) },
-      }));
+      if (!optimistic) {
+        setForm((previous) => ({
+          ...previous,
+          ...persistedEntry,
+          photos: { ...previous.photos, ...(persistedEntry.photos || {}) },
+        }));
+      } else if (persistedEntry.updatedAt) {
+        setForm((previous) => ({ ...previous, updatedAt: persistedEntry.updatedAt }));
+      }
+      savedBudgetSnapshotRef.current = getBudgetSnapshot(entry);
       if (form.stage === 'reparo' && persistedEntry.stage === 'entrega') {
         setStep(getServiceEntryStageIndex(stages, 'entrega'));
       }
-      setSuccessMessage(
-        changes.disassemblyAction === 'start'
-          ? 'Desmontagem iniciada e salva.'
-          : changes.disassemblyAction === 'assess'
-            ? 'Resultado registrado e travado.'
-            : changes.repairAction === 'assign_mechanic'
-              ? 'Mecânico do reparo salvo e travado.'
-              : changes.repairAction === 'start'
-                ? 'Reparo iniciado e horário registrado.'
-                : changes.repairAction === 'complete_item'
-                  ? persistedEntry.stage === 'entrega'
-                    ? 'Reparo concluído. OS avançada para entrega.'
-                    : 'Execução do item registrada.'
-                  : 'Alterações salvas com sucesso.',
-      );
+      if (!silent)
+        setSuccessMessage(
+          changes.disassemblyAction === 'start'
+            ? 'Desmontagem iniciada e salva.'
+            : changes.disassemblyAction === 'assess'
+              ? 'Resultado registrado e travado.'
+              : changes.repairAction === 'assign_mechanic'
+                ? 'Mecânico do reparo salvo e travado.'
+                : changes.repairAction === 'start'
+                  ? 'Reparo iniciado e horário registrado.'
+                  : changes.repairAction === 'complete_item'
+                    ? persistedEntry.stage === 'entrega'
+                      ? 'Reparo concluído. OS avançada para entrega.'
+                      : 'Execução do item registrada.'
+                    : 'Alterações salvas com sucesso.',
+        );
       window.dispatchEvent(new Event('service-orders-changed'));
       return true;
     } catch (saveError) {
@@ -271,6 +316,8 @@ export const ServiceOrderView = ({ userRole = '' }) => {
       setSaving(false);
     }
   };
+
+  persistEntryRef.current = persistEntry;
 
   const startDisassembly = () => persistEntry(undefined, step, { disassemblyAction: 'start' });
   const assessComponent = (index, status) => {
@@ -372,7 +419,7 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     const canAdvanceToNextStep = nextStep < stages.length && nextStep <= progressStep + 1 && currentStep.canAdvanceTo !== false;
     if (await persistEntry(undefined, canAdvanceToNextStep ? nextStep : step)) {
       if (!canAdvanceToNextStep) return;
-      setStep(nextStep);
+      if (userRole !== 'commercial') setStep(nextStep);
     }
   };
 
@@ -381,37 +428,50 @@ export const ServiceOrderView = ({ userRole = '' }) => {
     if (await persistEntry(undefined, persistedStep)) setError('');
   };
 
-  const openEntry = (entry) => {
+  const openEntry = async (entry) => {
     setError('');
-    setInvoiceFileIsExisting(false);
-    const emptyEntry = createEmptyServiceEntry();
+    setOpeningOrderId(entry.id);
+    try {
+      const detail = userRole === 'commercial' ? await getServiceEntry(entry.id) : entry;
+      setInvoiceFileIsExisting(false);
+      const emptyEntry = createEmptyServiceEntry();
 
-    const previousChecklist = Array.isArray(entry.disassemblyChecklist) ? entry.disassemblyChecklist : [];
-    const legacyAdvanced = !entry.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(entry.stage);
-    const legacyWithAssessments = !entry.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
-    const preserveChecklist = legacyAdvanced || legacyWithAssessments || entry.disassemblyTimingVersion;
-    const selectedComponents = preserveChecklist
-      ? (entry.cylinderOptionalItems || []).length
-        ? entry.cylinderOptionalItems
-        : previousChecklist.map((item) => item.component)
-      : normalizeCylinderComponents(entry.cylinderOptionalItems);
-    const disassemblyChecklist = preserveChecklist
-      ? previousChecklist
-      : selectedComponents.map((component) => {
-          const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
-          return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
-        });
+      const previousChecklist = Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : [];
+      const legacyAdvanced = !detail.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(detail.stage);
+      const legacyWithAssessments = !detail.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
+      const preserveChecklist = legacyAdvanced || legacyWithAssessments || detail.disassemblyTimingVersion;
+      const selectedComponents = preserveChecklist
+        ? (detail.cylinderOptionalItems || []).length
+          ? detail.cylinderOptionalItems
+          : previousChecklist.map((item) => item.component)
+        : normalizeCylinderComponents(detail.cylinderOptionalItems);
+      const disassemblyChecklist = preserveChecklist
+        ? previousChecklist
+        : selectedComponents.map((component) => {
+            const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
+            return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
+          });
 
-    setForm({
-      ...emptyEntry,
-      ...entry,
-      cylinderOptionalItems: selectedComponents,
-      disassemblyChecklist,
-      disassemblyStartedAt: entry.disassemblyStartedAt || '',
-      photos: { ...emptyEntry.photos, ...(entry.photos || {}) },
-    });
-    setStep(getServiceEntryStageIndex(stages, entry.availableThroughStage || entry.stage));
-    requestAnimationFrame(() => document.querySelector('.service-entry-stepper')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      setForm({
+        ...emptyEntry,
+        ...detail,
+        cylinderOptionalItems: selectedComponents,
+        disassemblyChecklist,
+        disassemblyStartedAt: detail.disassemblyStartedAt || '',
+        photos: { ...emptyEntry.photos, ...(detail.photos || {}) },
+      });
+      savedBudgetSnapshotRef.current = getBudgetSnapshot({ ...detail, disassemblyChecklist });
+      setStep(
+        userRole === 'commercial'
+          ? getServiceEntryStageIndex(stages, 'orcamento')
+          : getServiceEntryStageIndex(stages, detail.availableThroughStage || detail.stage),
+      );
+      requestAnimationFrame(() => document.querySelector('.service-entry-stepper')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    } catch {
+      setError(`Não foi possível abrir a OS ${entry.orderNumber}.`);
+    } finally {
+      setOpeningOrderId('');
+    }
   };
 
   const deleteEntry = async (entry) => {
@@ -449,11 +509,24 @@ export const ServiceOrderView = ({ userRole = '' }) => {
   };
 
   const currentStep = stages[step] || { label: '', status: '' };
-  const canEditCurrentStep = currentStep.canEdit !== false;
+  const canEditCurrentStep = currentStep.canEdit !== false && !(userRole === 'commercial' && form.id && form.stage !== 'orcamento');
   const currentStepMissingFields = getMissingServiceEntryFields(form, step);
-  const canAdvanceCurrentStep = canEditCurrentStep && step !== 4 && (currentStepMissingFields.length === 0 || step === 3);
+  const canAdvanceCurrentStep = canEditCurrentStep && currentStep.canAdvanceTo !== false && step !== 4 && currentStepMissingFields.length === 0;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
+
+  useEffect(() => {
+    if (userRole !== 'commercial' || !form.id || form.stage !== 'orcamento' || step !== 3 || !canEditCurrentStep || saving) return undefined;
+
+    const snapshot = getBudgetSnapshot(form);
+    if (snapshot === savedBudgetSnapshotRef.current) return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      if (savingRef.current) return;
+      void persistEntryRef.current(undefined, step, {}, { silent: true, optimistic: true });
+    }, 700);
+    return () => window.clearTimeout(timeoutId);
+  }, [form, step, userRole, canEditCurrentStep, saving]);
 
   const changeStep = (nextStep) => {
     if (nextStep <= visibleProgressStep && stages[nextStep]?.canView) {
@@ -554,14 +627,12 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                     <tr
                       key={entry.id}
                       className={isSelected ? 'is-selected' : ''}
-                      tabIndex={userRole === 'commercial' ? undefined : 0}
+                      tabIndex={0}
                       aria-current={isSelected ? 'true' : undefined}
                       onClick={() => {
-                        if (userRole === 'commercial') return;
                         if (!isSelected) openEntry(entry);
                       }}
                       onKeyDown={(event) => {
-                        if (userRole === 'commercial') return;
                         if (event.target !== event.currentTarget) return;
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
@@ -605,7 +676,17 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                       </td>
                       <td>
                         {userRole === 'commercial' ? (
-                          <span className="text-xs text-slate-500">Somente leitura</span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost service-entry-open"
+                            disabled={openingOrderId === entry.id}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openEntry(entry);
+                            }}
+                          >
+                            {openingOrderId === entry.id ? 'Abrindo…' : isSelected ? 'Aberta' : 'Abrir OS'}
+                          </button>
                         ) : (
                           <div className="service-entry-open-actions">
                             <button
@@ -729,12 +810,43 @@ export const ServiceOrderView = ({ userRole = '' }) => {
         <>
           <ServiceOrderStepNavigator stages={stages} step={step} progressStep={progressStep} hasEntry={Boolean(form.id)} onChangeStep={changeStep} />
 
-          <div className="service-entry-step-context">
+          <div className={`service-entry-step-context${userRole === 'commercial' && step === 3 ? ' has-advance-action' : ''}`}>
             <span>
               ETAPA {step + 1} DE {stages.length}
             </span>
             <strong>{currentStep.label}</strong>
             <span className="service-entry-step-role-badge">{SERVICE_ENTRY_STAGE_RESPONSIBILITIES[currentStep.id] || '—'}</span>
+            {userRole === 'commercial' && step === 3 && (
+              <Tooltip
+                mode="anchor"
+                className="service-entry-context-advance"
+                targetClassName="inline-flex"
+                content={
+                  currentStepMissingFields.length ? (
+                    <>
+                      <span>Para avançar, complete:</span>
+                      <ul className="service-entry-advance-tooltip-list">
+                        {currentStepMissingFields.map((field) => (
+                          <li key={field}>{field}</li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    'Avançar para Reparo'
+                  )
+                }
+              >
+                <button
+                  type="button"
+                  disabled={!canAdvanceCurrentStep || saving || uploadingChecklist}
+                  className="btn btn-primary service-entry-advance"
+                  onClick={advance}
+                >
+                  Avançar
+                  <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            )}
           </div>
 
           <form
@@ -748,6 +860,15 @@ export const ServiceOrderView = ({ userRole = '' }) => {
               <ServiceEntrySection title="Entrega">
                 <div className="md:col-span-3 py-4 text-lg font-semibold text-slate-100">Hello World</div>
               </ServiceEntrySection>
+            ) : step === 3 ? (
+              <ServiceOrderBudgetStep
+                form={form}
+                set={set}
+                highlightMissingStock={highlightMissingStock}
+                saving={saving}
+                readOnly={!canEditCurrentStep}
+                onStockReceivedChange={(disassemblyChecklist) => persistEntry(undefined, step, { disassemblyChecklist })}
+              />
             ) : !canEditCurrentStep ? (
               <ServiceEntrySection
                 title="Etapa somente para consulta"
@@ -785,15 +906,6 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                 photoBusy={uploadingChecklist}
               />
             )}
-            {canEditCurrentStep && step === 3 && (
-              <ServiceOrderBudgetStep
-                form={form}
-                set={set}
-                highlightMissingStock={highlightMissingStock}
-                saving={saving}
-                onStockReceivedChange={(disassemblyChecklist) => persistEntry(undefined, step, { disassemblyChecklist })}
-              />
-            )}
             {canEditCurrentStep && step === 4 && (
               <ServiceOrderRepairStep
                 form={form}
@@ -813,16 +925,18 @@ export const ServiceOrderView = ({ userRole = '' }) => {
                     Voltar
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-primary service-entry-save service-entry-action-save"
-                  disabled={!canEditCurrentStep || saving || uploadingChecklist}
-                  onClick={saveProgress}
-                >
-                  <Save size={16} strokeWidth={2} aria-hidden="true" />
-                  Salvar
-                </button>
-                {canAdvanceCurrentStep && (
+                {!(userRole === 'commercial' && step === 3) && (
+                  <button
+                    type="button"
+                    className="btn btn-primary service-entry-save service-entry-action-save"
+                    disabled={!canEditCurrentStep || saving || uploadingChecklist}
+                    onClick={saveProgress}
+                  >
+                    <Save size={16} strokeWidth={2} aria-hidden="true" />
+                    Salvar
+                  </button>
+                )}
+                {canAdvanceCurrentStep && !(userRole === 'commercial' && step === 3) && (
                   <button
                     type="submit"
                     disabled={saving || uploadingChecklist}

@@ -8,7 +8,7 @@ import { ServiceOrderBudgetReport } from '../ServiceOrderBudgetReport';
 import { getServiceOrderBudgetLines } from '../model';
 import { ServiceEntrySection } from './common';
 
-export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, saving = false, onStockReceivedChange }) => {
+export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, saving = false, readOnly = false, onStockReceivedChange }) => {
   const nonconformingItems = (Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : []).filter(
     (item) => item.status === 'Não conforme',
   );
@@ -131,7 +131,9 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                         </>
                       )}
                       <td>
-                        {isManualBudgetLine(line) ? (
+                        {readOnly ? (
+                          <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
+                        ) : isManualBudgetLine(line) ? (
                           <div className="relative">
                             <input
                               className="rkm-input zenit-field pr-9 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-950/60 disabled:text-slate-500 disabled:placeholder:text-slate-600"
@@ -140,23 +142,25 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                               aria-label={`Item avulso de ${item.component}`}
                               disabled
                             />
-                            <button
-                              type="button"
-                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
-                              aria-label="Desbloquear e buscar no catálogo"
-                              title="Desbloquear e buscar no catálogo"
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={() =>
-                                updateBudgetLine(item.component, lineIndex, {
-                                  budgetItem: '',
-                                  budgetItemId: null,
-                                  budgetUnit: '',
-                                  budgetUnitPriceCents: 0,
-                                })
-                              }
-                            >
-                              <LockKeyhole size={15} aria-hidden="true" />
-                            </button>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
+                                aria-label="Desbloquear e buscar no catálogo"
+                                title="Desbloquear e buscar no catálogo"
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetItem: '',
+                                    budgetItemId: null,
+                                    budgetUnit: '',
+                                    budgetUnitPriceCents: 0,
+                                  })
+                                }
+                              >
+                                <LockKeyhole size={15} aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <SearchableSelector
@@ -196,7 +200,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                             }
                           />
                         )}
-                        {item.component === 'Vedação' && lineIndex === lines.length - 1 && (
+                        {!readOnly && item.component === 'Vedação' && lineIndex === lines.length - 1 && (
                           <button
                             type="button"
                             className="mt-2 text-xs font-medium text-sky-300 hover:text-sky-200"
@@ -214,6 +218,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                             step="0.01"
                             className="rkm-input zenit-field service-entry-budget-quantity w-16 max-w-16 min-w-0"
                             value={line.budgetQuantity || ''}
+                            disabled={readOnly}
                             onChange={(event) => updateBudgetLine(item.component, lineIndex, { budgetQuantity: event.target.value })}
                             placeholder="Ex.: 3"
                             aria-label={`Quantidade do orçamento para ${item.component}`}
@@ -222,6 +227,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                             <select
                               className="rkm-input zenit-field w-20"
                               value={line.budgetUnit || 'un'}
+                              disabled={readOnly}
                               aria-label={`Unidade do item de ${item.component}`}
                               onChange={(event) =>
                                 updateBudgetLine(item.component, lineIndex, {
@@ -243,7 +249,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                               {line.budgetUnit || '—'}
                             </span>
                           )}
-                          {item.component === 'Vedação' && (
+                          {!readOnly && item.component === 'Vedação' && (
                             <button
                               type="button"
                               className="service-entry-delete shrink-0"
@@ -261,6 +267,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                             className="rkm-input zenit-field min-w-[110px]"
                             inputMode="numeric"
                             value={formatPriceInput(line.budgetUnitPriceCents || 0)}
+                            disabled={readOnly}
                             placeholder="R$ 0,00"
                             aria-label={`Valor unitário de ${item.component}`}
                             onChange={(event) =>
@@ -285,7 +292,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                           type="checkbox"
                           className="service-entry-stock-checkbox"
                           checked={Boolean(line.stockReceived)}
-                          disabled={saving}
+                          disabled={saving || readOnly}
                           onChange={(event) => updateBudgetLine(item.component, lineIndex, { stockReceived: event.target.checked }, true)}
                           aria-label={`Item ${line.budgetItem || 'do orçamento'} chegou na oficina`}
                         />

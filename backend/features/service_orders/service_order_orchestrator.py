@@ -39,6 +39,15 @@ MECHANIC_REPAIR_FIELDS = {
     "qualityApproved", "disassemblyChecklist",
 }
 
+COMMERCIAL_BUDGET_FIELDS = {
+    "diagnosis", "measurements", "repairRecommendation", "approvalRequired",
+    "approvalStatus", "materialStatus", "approvalReference", "disassemblyChecklist",
+}
+COMMERCIAL_BUDGET_LINE_FIELDS = {
+    "budgetItem", "budgetItemId", "budgetUnit", "budgetUnitPriceCents",
+    "budgetQuantity", "stockReceived", "budgetItems",
+}
+
 SERVER_TIMED_WORK = (
     "disassemblyTimingVersion",
     "repairMechanicAssignedAt",
@@ -84,6 +93,47 @@ def _merge_pcp_receiving_payload(existing: dict, incoming: dict) -> dict:
     return merged
 
 
+def _merge_commercial_budget_payload(existing: dict, incoming: dict) -> dict:
+    merged = dict(existing or {})
+    for field in ("stage", "status"):
+        if field in incoming:
+            merged[field] = incoming[field]
+    for field in COMMERCIAL_BUDGET_FIELDS - {"disassemblyChecklist"}:
+        if field in incoming:
+            merged[field] = incoming[field]
+
+    existing_items = existing.get("disassemblyChecklist") or []
+    incoming_items = incoming.get("disassemblyChecklist") or []
+    incoming_by_component = {item.get("component"): item for item in incoming_items if isinstance(item, dict)}
+    checklist = []
+    for old_item in existing_items:
+        if not isinstance(old_item, dict):
+            checklist.append(old_item)
+            continue
+        new_item = incoming_by_component.get(old_item.get("component"))
+        if not new_item:
+            checklist.append(old_item)
+            continue
+        updated = dict(old_item)
+        for field in COMMERCIAL_BUDGET_LINE_FIELDS - {"budgetItems"}:
+            if field in new_item:
+                updated[field] = new_item[field]
+        if "budgetItems" in new_item:
+            old_lines = old_item.get("budgetItems") or []
+            new_lines = new_item.get("budgetItems") or []
+            updated["budgetItems"] = [
+                {
+                    **(old_lines[index] if index < len(old_lines) and isinstance(old_lines[index], dict) else {}),
+                    **{key: value for key, value in line.items() if key in COMMERCIAL_BUDGET_LINE_FIELDS - {"budgetItems"}},
+                }
+                for index, line in enumerate(new_lines)
+                if isinstance(line, dict)
+            ]
+        checklist.append(updated)
+    merged["disassemblyChecklist"] = checklist
+    return merged
+
+
 def update_service_order(existing: dict, incoming: dict, user, current_status: str) -> ServiceOrderUpdateResult:
     """Coordinate one service-order update through its role and transition rules."""
     current_stage = parse_stage(existing.get("stage", "recebimento"))
@@ -108,6 +158,8 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
 
     if pcp_receiving_only:
         incoming = _merge_pcp_receiving_payload(existing, incoming)
+    elif user.role == "commercial":
+        incoming = _merge_commercial_budget_payload(existing, incoming)
     elif user.role == "mechanic":
         incoming = _merge_mechanic_payload(existing, incoming, current_stage)
 

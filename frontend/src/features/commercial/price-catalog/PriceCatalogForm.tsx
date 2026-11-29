@@ -16,7 +16,7 @@ import {
 type Props = {
   item?: PriceCatalogItem;
   onCancel: () => void;
-  onSave: (input: PriceCatalogInput, itemId: string | null) => Promise<void>;
+  onSave: (input: PriceCatalogInput, itemId: number | null) => Promise<void>;
 };
 
 const PRICE_CATALOG_TYPE_ICONS: Partial<Record<PriceCatalogInput['type'], string>> = {

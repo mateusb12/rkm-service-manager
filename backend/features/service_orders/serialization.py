@@ -27,20 +27,22 @@ def serialize_service_order_stage_catalog(role: str) -> list[dict[str, Any]]:
             "status": STAGE_STATUSES[stage],
             "position": position,
             "canView": can_access_all
+            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
             or (role == "mechanic" and stage not in initial_stage_ids)
             or (role == "pcp" and stage in initial_stage_ids),
             "canEdit": can_access_all
+            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
             or (role == "mechanic" and stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE})
             or (role == "pcp" and stage in initial_stage_ids),
             "canComplete": can_access_all
+            or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO)
             or (role == "mechanic" and stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE})
             or (role == "pcp" and stage in initial_stage_ids),
-            "canAdvanceTo": can_create_or_update
-            and (
+            "canAdvanceTo": (can_create_or_update and (
                 can_access_all
                 or (role == "pcp" and (stage in initial_stage_ids or stage == ServiceOrderStage.DESMONTAGEM))
                 or (role == "mechanic" and stage == MECHANIC_EDITABLE_STAGE)
-            ),
+            )) or (role == "commercial" and stage == ServiceOrderStage.ORCAMENTO),
         }
         for position, stage in enumerate(SERVICE_ORDER_STAGES, start=1)
     ]
@@ -109,7 +111,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
         payload,
         (
             "diagnosis", "measurements", "repairRecommendation", "approvalRequired",
-            "approvalStatus", "materialStatus", "approvalReference",
+            "approvalStatus", "materialStatus", "approvalReference", "disassemblyChecklist",
         ),
         "diagnosis",
     ),
@@ -176,7 +178,7 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
     for section in visible_sections(role):
         section_payload = SECTION_SERIALIZERS[section](payload)
         result[section.value] = section_payload
-        if role in {"pcp", "mechanic"}:
+        if role in {"pcp", "mechanic", "commercial"}:
             # Keep the current form compatible while exposing only permitted fields.
             if "photos" in section_payload:
                 section_payload = {**section_payload, "photos": {**result.get("photos", {}), **section_payload["photos"]}}

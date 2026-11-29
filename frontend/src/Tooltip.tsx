@@ -78,8 +78,18 @@ export function Tooltip({
     const rect = target.current?.getBoundingClientRect();
     if (!rect) return;
 
+    const bubbleWidth = bubbleRef.current?.getBoundingClientRect().width ?? 280;
+    const halfBubbleWidth = bubbleWidth / 2;
+    const edgePadding = 8;
+    const minimumTooltipCenterX = halfBubbleWidth + edgePadding;
+    const maximumTooltipCenterX = window.innerWidth - halfBubbleWidth - edgePadding;
+    const targetCenterX = rect.left + rect.width / 2;
+
     setPoint({
-      x: rect.left + rect.width / 2,
+      x:
+        minimumTooltipCenterX <= maximumTooltipCenterX
+          ? Math.min(Math.max(targetCenterX, minimumTooltipCenterX), maximumTooltipCenterX)
+          : window.innerWidth / 2,
       y: rect.top,
     });
     setVisible(true);

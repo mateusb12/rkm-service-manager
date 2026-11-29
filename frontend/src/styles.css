@@ -1916,6 +1916,31 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   background: rgba(15, 23, 42, 0.16);
 }
 
+.service-entry-step-context.has-advance-action {
+  position: relative;
+  padding-right: 150px;
+}
+
+.service-entry-step-context > .service-entry-context-advance {
+  position: absolute;
+  top: 50%;
+  right: 15px;
+  transform: translateY(-50%);
+}
+
+.service-entry-advance-tooltip-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.service-entry-page .service-entry-context-advance button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+  filter: grayscale(0.65);
+  box-shadow: none;
+}
+
 .service-entry-step-context > span:first-child {
   color: #60a5fa;
   font-size: var(--font-xs);
@@ -3538,7 +3563,49 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 .service-entry-budget-table-wrap {
   position: relative;
   z-index: 10;
+  width: 100%;
+  max-width: 100%;
   overflow: visible;
+}
+
+.service-entry-budget-table-wrap .service-entry-table {
+  min-width: 760px;
+  table-layout: fixed;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(1),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(1) {
+  width: 12%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(2),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(2) {
+  width: 20%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(3),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(3) {
+  width: 22%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(4),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(4) {
+  width: 16%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(5),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(5) {
+  width: 12%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(6),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(6) {
+  width: 10%;
+}
+
+.service-entry-budget-table-wrap .service-entry-table th:nth-child(7),
+.service-entry-budget-table-wrap .service-entry-table td:nth-child(7) {
+  width: 8%;
 }
 
 @media (max-width: 900px) {
