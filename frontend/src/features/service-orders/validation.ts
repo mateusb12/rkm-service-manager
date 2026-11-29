@@ -75,7 +75,26 @@ export const getMissingServiceEntryFields = (form, stageId) => {
         if (namedBudgetLines.some((line) => !Number.isFinite(Number(line.budgetQuantity)) || Number(line.budgetQuantity) <= 0)) {
           missing.push(`${item.component}: quantidade`);
         }
+        namedBudgetLines
+          .filter((line) => !line.stockReceived)
+          .forEach((line) => missing.push(`${item.component} — ${line.budgetItem}: confirmar estoque`));
       });
+  }
+
+  if (stageId === 'reparo') {
+    const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
+    const tasks = checklist
+      .filter((item) => item.status === 'Não conforme')
+      .flatMap((item) =>
+        getServiceOrderBudgetLines(item)
+          .filter((line) => String(line.budgetItem || '').trim())
+          .map((line) => ({ component: item.component, line })),
+      );
+
+    if (!form.repairMechanicAssignedAt) missing.push('mecânico responsável');
+    if (!form.repairTimingVersion) missing.push('início do reparo');
+    if (!tasks.length) missing.push('itens definidos no orçamento');
+    tasks.filter(({ line }) => !line.repairCompletedAt).forEach(({ component, line }) => missing.push(`${component}: ${line.budgetItem} concluído`));
   }
 
   if (stageId === 'desmontagem' && isCylinderOrderType(form.orderType)) {

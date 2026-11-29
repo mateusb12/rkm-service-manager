@@ -508,8 +508,8 @@ export const ServiceOrderView = ({ user }) => {
   const currentStepReadiness = getReadiness(getMissingServiceEntryFields(form, currentStep.id));
   const currentStepMissingFields = currentStepReadiness.blockers;
   const budgetStepIndex = getServiceEntryStageIndex(stages, 'orcamento');
-  const canAdvanceCurrentStep = canEditCurrentStep && currentStep.canAdvanceTo !== false && currentStep.id !== 'reparo' && currentStepReadiness.ready;
-  const canShowAdvance = canEditCurrentStep && currentStep.canAdvanceTo !== false && currentStep.id !== 'reparo';
+  const canAdvanceCurrentStep = canEditCurrentStep && currentStep.canAdvanceTo !== false && currentStepReadiness.ready;
+  const canShowAdvance = canEditCurrentStep && currentStep.canAdvanceTo !== false;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
 
@@ -808,24 +808,28 @@ export const ServiceOrderView = ({ user }) => {
         <>
           <ServiceOrderStepNavigator stages={stages} step={step} progressStep={progressStep} hasEntry={Boolean(form.id)} onChangeStep={changeStep} />
 
-          <div className={`service-entry-step-context${isBudgetOnlyUser && step === budgetStepIndex ? ' has-advance-action' : ''}`}>
+          <div className={`service-entry-step-context${canShowAdvance ? ' has-advance-action' : ''}`}>
             <span>
               ETAPA {step + 1} DE {stages.length}
             </span>
             <strong>{currentStep.label}</strong>
             <span className="service-entry-step-role-badge">{SERVICE_ENTRY_STAGE_RESPONSIBILITIES[currentStep.id] || '—'}</span>
-            {isBudgetOnlyUser && step === budgetStepIndex && (
+            {canShowAdvance && (
               <ReadinessButton
                 readiness={currentStepReadiness}
                 disabled={!canAdvanceCurrentStep}
                 busy={saving || uploadingChecklist}
-                readyHint="Avançar para Reparo"
+                readyHint={step === stages.length - 1 ? 'Finalizar OS' : `Avançar para ${stages[step + 1]?.label || 'próxima etapa'}`}
                 wrapperClassName="service-entry-context-advance"
                 className="btn btn-primary service-entry-advance"
                 onClick={advance}
               >
-                Avançar
-                <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                {step === stages.length - 1 ? 'Finalizar OS' : 'Avançar'}
+                {step === stages.length - 1 ? (
+                  <Check size={17} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                )}
               </ReadinessButton>
             )}
           </div>
@@ -846,7 +850,13 @@ export const ServiceOrderView = ({ user }) => {
                 highlightMissingStock={highlightMissingStock}
                 saving={saving}
                 readOnly={!canEditCurrentStep}
-                onStockReceivedChange={(disassemblyChecklist) => persistEntry(undefined, step, { disassemblyChecklist })}
+                onStockReceivedChange={async (disassemblyChecklist) => {
+                  const previousChecklist = form.disassemblyChecklist;
+                  set('disassemblyChecklist', disassemblyChecklist);
+                  if (!(await persistEntry(undefined, step, { disassemblyChecklist }))) {
+                    set('disassemblyChecklist', previousChecklist);
+                  }
+                }}
               />
             ) : !canEditCurrentStep ? (
               <ServiceEntrySection
@@ -914,22 +924,6 @@ export const ServiceOrderView = ({ user }) => {
                     <Save size={16} strokeWidth={2} aria-hidden="true" />
                     Salvar
                   </button>
-                )}
-                {canShowAdvance && !(isBudgetOnlyUser && step === budgetStepIndex) && (
-                  <ReadinessButton
-                    readiness={currentStepReadiness}
-                    disabled={!canAdvanceCurrentStep}
-                    busy={saving || uploadingChecklist}
-                    type="submit"
-                    className="btn btn-primary service-entry-advance service-entry-action-advance"
-                  >
-                    {step === stages.length - 1 ? 'Finalizar OS' : 'Avançar'}
-                    {step === stages.length - 1 ? (
-                      <Check size={17} strokeWidth={2.2} aria-hidden="true" />
-                    ) : (
-                      <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
-                    )}
-                  </ReadinessButton>
                 )}
               </div>
             </div>

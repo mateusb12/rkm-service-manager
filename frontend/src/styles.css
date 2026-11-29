@@ -3780,6 +3780,17 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 }
 
 @media (max-width: 700px) {
+  .service-entry-step-context.has-advance-action {
+    padding-right: 15px;
+  }
+
+  .service-entry-step-context > .service-entry-context-advance {
+    position: static;
+    align-self: flex-end;
+    margin-top: 4px;
+    transform: none;
+  }
+
   .service-entry-hero {
     align-items: flex-start;
     flex-direction: column;
