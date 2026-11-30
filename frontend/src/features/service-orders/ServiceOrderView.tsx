@@ -414,7 +414,7 @@ export const ServiceOrderView = ({ user }) => {
     const canAdvanceToNextStep = nextStep < stages.length && nextStep <= progressStep + 1 && currentStep.canAdvanceTo !== false;
     if (await persistEntry(undefined, canAdvanceToNextStep ? nextStep : step)) {
       if (!canAdvanceToNextStep) return;
-      if (!isBudgetOnlyUser) setStep(nextStep);
+      if (!isBudgetOnlyUser && stages[nextStep]?.canView !== false) setStep(nextStep);
     }
   };
 
@@ -808,30 +808,49 @@ export const ServiceOrderView = ({ user }) => {
         <>
           <ServiceOrderStepNavigator stages={stages} step={step} progressStep={progressStep} hasEntry={Boolean(form.id)} onChangeStep={changeStep} />
 
-          <div className={`service-entry-step-context${canShowAdvance ? ' has-advance-action' : ''}`}>
+          <div className="service-entry-step-context has-advance-action">
             <span>
               ETAPA {step + 1} DE {stages.length}
             </span>
             <strong>{currentStep.label}</strong>
             <span className="service-entry-step-role-badge">{SERVICE_ENTRY_STAGE_RESPONSIBILITIES[currentStep.id] || '—'}</span>
-            {canShowAdvance && (
-              <ReadinessButton
-                readiness={currentStepReadiness}
-                disabled={!canAdvanceCurrentStep}
-                busy={saving || uploadingChecklist}
-                readyHint={step === stages.length - 1 ? 'Finalizar OS' : `Avançar para ${stages[step + 1]?.label || 'próxima etapa'}`}
-                wrapperClassName="service-entry-context-advance"
-                className="btn btn-primary service-entry-advance"
-                onClick={advance}
-              >
-                {step === stages.length - 1 ? 'Finalizar OS' : 'Avançar'}
-                {step === stages.length - 1 ? (
-                  <Check size={17} strokeWidth={2.2} aria-hidden="true" />
-                ) : (
-                  <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
-                )}
-              </ReadinessButton>
-            )}
+            <div className="service-entry-action-group service-entry-context-actions">
+              {step > 0 && (
+                <button type="button" className="btn btn-ghost service-entry-action-back" onClick={() => changeStep(step - 1)}>
+                  <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+                  Voltar
+                </button>
+              )}
+              {!(isBudgetOnlyUser && step === budgetStepIndex) && (
+                <button
+                  type="button"
+                  className="btn btn-primary service-entry-save service-entry-action-save"
+                  disabled={!canEditCurrentStep || saving || uploadingChecklist}
+                  onClick={saveProgress}
+                >
+                  <Save size={16} strokeWidth={2} aria-hidden="true" />
+                  Salvar
+                </button>
+              )}
+              {canShowAdvance && (
+                <ReadinessButton
+                  readiness={currentStepReadiness}
+                  disabled={!canAdvanceCurrentStep}
+                  busy={saving || uploadingChecklist}
+                  readyHint={step === stages.length - 1 ? 'Finalizar OS' : `Avançar para ${stages[step + 1]?.label || 'próxima etapa'}`}
+                  wrapperClassName="service-entry-context-advance"
+                  className="btn btn-primary service-entry-advance"
+                  onClick={advance}
+                >
+                  {step === stages.length - 1 ? 'Finalizar OS' : 'Avançar'}
+                  {step === stages.length - 1 ? (
+                    <Check size={17} strokeWidth={2.2} aria-hidden="true" />
+                  ) : (
+                    <ArrowRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                  )}
+                </ReadinessButton>
+              )}
+            </div>
           </div>
 
           <form
@@ -843,7 +862,7 @@ export const ServiceOrderView = ({ user }) => {
           >
             {step === stages.length - 1 ? (
               <ServiceOrderDispatchStep form={form} set={set} addPhotos={addPhotos} removePhoto={removePhoto} photosLocked={!canEditCurrentStep} />
-            ) : step === budgetStepIndex ? (
+            ) : step === budgetStepIndex && currentStep.canView !== false ? (
               <ServiceOrderBudgetStep
                 form={form}
                 set={set}
@@ -906,27 +925,6 @@ export const ServiceOrderView = ({ user }) => {
                 onCompleteBudgetLine={completeRepairBudgetLine}
               />
             )}
-            <div className="service-entry-actions service-entry-step-actions">
-              <div className="service-entry-action-group">
-                {step > 0 && (
-                  <button type="button" className="btn btn-ghost service-entry-action-back" onClick={() => changeStep(step - 1)}>
-                    <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
-                    Voltar
-                  </button>
-                )}
-                {!(isBudgetOnlyUser && step === budgetStepIndex) && (
-                  <button
-                    type="button"
-                    className="btn btn-primary service-entry-save service-entry-action-save"
-                    disabled={!canEditCurrentStep || saving || uploadingChecklist}
-                    onClick={saveProgress}
-                  >
-                    <Save size={16} strokeWidth={2} aria-hidden="true" />
-                    Salvar
-                  </button>
-                )}
-              </div>
-            </div>
           </form>
         </>
       )}

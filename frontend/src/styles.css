@@ -1918,10 +1918,10 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 
 .service-entry-step-context.has-advance-action {
   position: relative;
-  padding-right: 150px;
+  padding-right: 340px;
 }
 
-.service-entry-step-context > .service-entry-context-advance {
+.service-entry-step-context > .service-entry-context-actions {
   position: absolute;
   top: 50%;
   right: 15px;
@@ -3784,7 +3784,7 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
     padding-right: 15px;
   }
 
-  .service-entry-step-context > .service-entry-context-advance {
+  .service-entry-step-context > .service-entry-context-actions {
     position: static;
     align-self: flex-end;
     margin-top: 4px;
