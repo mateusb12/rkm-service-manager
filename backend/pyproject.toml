@@ -15,6 +15,7 @@ dependencies = [
     "flask-swagger-ui>=4,<5",
     "flask-smorest>=0.47,<1",
     "marshmallow-sqlalchemy>=1.4,<2",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

@@ -17,7 +17,7 @@ import {
 import { CrudTable } from '../../shared/ui/CrudTable';
 import { RainbowBadge } from '../../shared/ui/RainbowBadge';
 import { formatLongDateTimeBR } from '../../shared/utils/date';
-import { deleteFile, fetchFile, getStorageHealth, listFiles, uploadFile, type FileRecord, type FileKind } from './service';
+import { deleteFile, fetchFile, getFileThumbUrl, getStorageHealth, listFiles, uploadFile, type FileRecord, type FileKind } from './service';
 
 const KIND_OPTIONS = ['Todos', 'PDF', 'Imagem', 'Planilha', 'Documento'];
 
@@ -55,15 +55,12 @@ function FilePreview({ file, onClick }: { file: FileRecord; onClick?: () => void
     }
 
     let active = true;
-    let objectUrl = '';
     setPreviewUrl('');
     setPreviewState('loading');
 
-    void fetchFile(file.key)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPreviewUrl(objectUrl);
+    void getFileThumbUrl(file.key)
+      .then((url) => {
+        if (active) setPreviewUrl(url);
       })
       .catch(() => {
         if (active) {
@@ -74,7 +71,6 @@ function FilePreview({ file, onClick }: { file: FileRecord; onClick?: () => void
 
     return () => {
       active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [file.key, file.kind]);
 

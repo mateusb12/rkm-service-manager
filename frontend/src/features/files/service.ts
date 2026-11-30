@@ -154,6 +154,26 @@ export async function getFilePreviewUrl(key: string): Promise<string> {
   return request;
 }
 
+const thumbUrlRequests = new Map<string, Promise<string>>();
+
+// Miniatura (~10KB) para listagens; se o backend não conseguir gerar (HEIC, etc.), cai no original.
+export function getFileThumbUrl(key: string): Promise<string> {
+  const cached = thumbUrlRequests.get(key);
+  if (cached) return cached;
+
+  const encodedKey = key.split('/').map(encodeURIComponent).join('/');
+  const request = apiRequest(`/files/thumb/${encodedKey}`, { timeoutMs: 60_000 })
+    .then((response) => {
+      if (!response.ok) throw new Error('thumbnail_failed');
+      return response.blob();
+    })
+    .then((blob) => URL.createObjectURL(blob))
+    .catch(() => getFilePreviewUrl(key));
+  request.catch(() => thumbUrlRequests.delete(key));
+  thumbUrlRequests.set(key, request);
+  return request;
+}
+
 export async function deleteFile(key: string): Promise<void> {
   const encodedKey = key.split('/').map(encodeURIComponent).join('/');
   const response = await apiRequest(`/files/${encodedKey}`, { method: 'DELETE' });

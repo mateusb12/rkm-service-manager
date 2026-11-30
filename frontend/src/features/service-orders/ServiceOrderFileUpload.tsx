@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CircleCheck, Images, Pencil, Trash2, Upload, X } from 'lucide-react';
 
-import { getFilePreviewUrl, listFiles, type FileRecord } from '../files/service';
+import { getFilePreviewUrl, getFileThumbUrl, listFiles, type FileRecord } from '../files/service';
 
-type ServiceOrderFileUploadProps = {
+export type ServiceOrderFileUploadProps = {
   file?: FileRecord;
   onUpload: (file: File) => Promise<void>;
   onDeselect: () => void;
@@ -41,7 +41,7 @@ function ServiceOrderFilePreview({ file, previewLabel, documentLabel }) {
     let active = true;
     setPreviewUrl('');
     setPreviewState('loading');
-    void getFilePreviewUrl(file.key)
+    void (contentType?.startsWith('image/') ? getFileThumbUrl(file.key) : getFilePreviewUrl(file.key))
       .then((url) => {
         if (!active) return;
         setPreviewUrl(url);
@@ -67,7 +67,14 @@ function ServiceOrderFilePreview({ file, previewLabel, documentLabel }) {
       type="button"
       className="service-entry-invoice-preview"
       title={`Abrir ${file.name}`}
-      onClick={() => previewUrl && window.open(previewUrl, '_blank', 'noopener,noreferrer')}
+      onClick={() => {
+        if (!previewUrl) return;
+        // A prévia de imagem é a miniatura; abre o original (janela aberta já no clique para não cair no bloqueio de pop-up)
+        const opened = window.open('', '_blank');
+        void getFilePreviewUrl(file.key).then((url) => {
+          if (opened) opened.location.href = url;
+        });
+      }}
     >
       {previewState === 'loading' ? (
         <span className="service-entry-preview-skeleton" aria-label="Carregando prévia" />

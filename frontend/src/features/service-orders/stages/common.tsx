@@ -1,7 +1,7 @@
-import { forwardRef, useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 
-import { getFilePreviewUrl } from '../../files/service';
-import { ServiceOrderFileUpload } from '../ServiceOrderFileUpload';
+import { getFileThumbUrl } from '../../files/service';
+import { ServiceOrderFileUpload, type ServiceOrderFileUploadProps } from '../ServiceOrderFileUpload';
 
 export const ServiceEntrySection = ({ title, description, children, className = '' }) => (
   <section className={`service-entry-section ${className}`}>
@@ -42,7 +42,7 @@ export const ServiceEntryPhotoField = ({ label, photos = [], onFiles, onRemove, 
       pendingPhotos.map(async (photo) => {
         const previewKey = `${photo.name}-${photo.lastModified || ''}-${photo.size || ''}`;
         try {
-          const previewUrl = await getFilePreviewUrl(photo.key);
+          const previewUrl = await getFileThumbUrl(photo.key);
           return [previewKey, previewUrl];
         } catch {
           return [previewKey, null];
@@ -190,20 +190,26 @@ export const ServiceEntryChecklistFileField = ({ label, files = [], onFiles, onR
   );
 };
 
-export const ReadOnlyDatePickerInput = forwardRef(({ value, onClick, placeholder, className }, ref) => (
-  <input
-    ref={ref}
-    type="text"
-    value={value || ''}
-    placeholder={placeholder}
-    className={className || 'rkm-input zenit-field'}
-    onClick={onClick}
-    onMouseDown={(event) => event.preventDefault()}
-    readOnly
-  />
-));
+type ReadOnlyDatePickerInputProps = Pick<ComponentPropsWithoutRef<'input'>, 'value' | 'onClick' | 'placeholder' | 'className'>;
 
-export const ServiceOrderInvoiceFileField = ({ locked = false, ...props }) => (
+export const ReadOnlyDatePickerInput = forwardRef<HTMLInputElement, ReadOnlyDatePickerInputProps>(
+  ({ value, onClick, placeholder, className }, ref) => (
+    <input
+      ref={ref}
+      type="text"
+      value={value || ''}
+      placeholder={placeholder}
+      className={className || 'rkm-input zenit-field'}
+      onClick={onClick}
+      onMouseDown={(event) => event.preventDefault()}
+      readOnly
+    />
+  ),
+);
+
+type ServiceOrderInvoiceFileFieldProps = Omit<ServiceOrderFileUploadProps, 'category' | 'uploadingLabel' | 'uploadingHint'>;
+
+export const ServiceOrderInvoiceFileField = ({ locked = false, ...props }: ServiceOrderInvoiceFileFieldProps) => (
   <ServiceOrderFileUpload
     {...props}
     locked={locked}

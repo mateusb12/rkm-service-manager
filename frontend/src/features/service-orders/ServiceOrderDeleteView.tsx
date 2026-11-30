@@ -6,7 +6,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react';
 import { can } from '../auth';
 import { deleteServiceEntry, getServiceEntry } from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
-import { deleteFile, getFilePreviewUrl } from '../files/service';
+import { deleteFile, getFileThumbUrl } from '../files/service';
 
 const FIELD_LABELS = {
   orderNumber: 'Nº da OS',
@@ -78,7 +78,7 @@ const PhotoThumb = ({ photo }) => {
   useEffect(() => {
     let active = true;
     if (photo.key)
-      getFilePreviewUrl(photo.key).then(
+      getFileThumbUrl(photo.key).then(
         (loaded) => active && setUrl(loaded),
         () => undefined,
       );

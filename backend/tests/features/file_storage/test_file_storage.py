@@ -133,3 +133,35 @@ def test_file_storage_is_documented(files_client):
     assert "/files" in paths
     assert "/files/{key}" in paths
     assert paths["/files"]["post"]["summary"] == "Envia um arquivo"
+
+
+def test_file_storage_thumbnail(files_client):
+    from PIL import Image
+
+    client, storage = files_client
+    headers = admin_headers(client)
+    source = BytesIO()
+    Image.new("RGB", (2000, 1000), "red").save(source, "PNG")
+    source.seek(0)
+    key = client.post(
+        "/files", headers=headers, data={"file": (source, "big.png")}, content_type="multipart/form-data"
+    ).json["key"]
+
+    thumb = client.get(f"/files/thumb/{key}", headers=headers)
+    assert thumb.status_code == 200
+    assert thumb.mimetype == "image/webp"
+    assert "immutable" in thumb.headers["Cache-Control"]
+    assert Image.open(BytesIO(thumb.data)).size == (320, 160)
+    assert f"thumbs/{key}.webp" in storage.objects
+
+    # Segunda chamada usa a miniatura guardada
+    assert client.get(f"/files/thumb/{key}", headers=headers).data == thumb.data
+    assert "immutable" in client.get(f"/files/{key}", headers=headers).headers["Cache-Control"]
+
+    text_key = client.post(
+        "/files", headers=headers, data={"file": (BytesIO(b"x"), "a.txt")}, content_type="multipart/form-data"
+    ).json["key"]
+    assert client.get(f"/files/thumb/{text_key}", headers=headers).status_code == 415
+
+    assert client.delete(f"/files/{key}", headers=headers).status_code == 204
+    assert f"thumbs/{key}.webp" not in storage.objects

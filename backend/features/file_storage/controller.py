@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import PurePath
 
 from flask import jsonify, request, send_file
@@ -28,6 +29,7 @@ from .repository import (
     save_record,
 )
 from .storage import GarageObjectStorage, ObjectMetadata, ObjectStorage
+from .thumbnails import ThumbnailUnavailableError, delete_thumbnail, get_or_create_thumbnail
 
 
 FILE_STORAGE_BLUEPRINT = Blueprint(
@@ -38,6 +40,8 @@ FILE_STORAGE_BLUEPRINT = Blueprint(
 )
 
 
+# Chaves de arquivo são únicas (hash aleatório) e nunca reescritas, então o navegador pode guardar para sempre.
+IMMUTABLE_CACHE = "private, max-age=31536000, immutable"
 def _storage_error(code: str):
     return jsonify({"error": code}), 502
 
@@ -186,6 +190,35 @@ def upload_file(data):
         database.close()
 
 
+@FILE_STORAGE_BLUEPRINT.get("/thumb/<path:key>")
+@FILE_STORAGE_BLUEPRINT.doc(
+    summary="Miniatura de uma imagem",
+    description="Retorna uma miniatura WebP (até 320px), gerada no primeiro acesso e guardada no storage.",
+)
+@require_specific_permission("files.view")
+def thumbnail_file(key: str):
+    database = session()
+    try:
+        # ponytail: sem ensure_schema aqui (inspeciona colunas a cada chamada); a tabela já existe se há arquivo para miniaturizar
+        record = find_record(database, key)
+    except Exception:
+        record = None
+    finally:
+        database.close()
+    if not record:
+        return jsonify({"error": "file_not_found"}), 404
+    if not (record.content_type or "").startswith("image/"):
+        return jsonify({"error": "thumbnail_unavailable"}), 415
+
+    try:
+        data = get_or_create_thumbnail(_storage(), key)
+    except ThumbnailUnavailableError:
+        return jsonify({"error": "thumbnail_unavailable"}), 415
+    response = send_file(BytesIO(data), mimetype="image/webp", max_age=0)
+    response.headers["Cache-Control"] = IMMUTABLE_CACHE
+    return response
+
+
 @FILE_STORAGE_BLUEPRINT.get("/<path:key>")
 @FILE_STORAGE_BLUEPRINT.doc(
     summary="Baixa ou visualiza um arquivo",
@@ -214,6 +247,7 @@ def download_file(key: str):
     )
     if record.size >= 0:
         response.content_length = record.size
+    response.headers["Cache-Control"] = IMMUTABLE_CACHE
     return response
 
 
@@ -243,6 +277,7 @@ def delete_file(key: str):
                 ):
                     return jsonify({"error": "confirmed_evidence_locked"}), 409
         _storage().delete(record.storage_key)
+        delete_thumbnail(_storage(), record.storage_key)
         delete_record(database, record)
         database.commit()
     except Exception:
