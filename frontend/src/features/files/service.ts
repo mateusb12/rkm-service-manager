@@ -127,7 +127,8 @@ export function fileUrl(key: string, download = false): string {
 }
 
 export async function fetchFile(key: string, download = false): Promise<Blob> {
-  const response = await apiRequest(fileUrl(key, download));
+  // ponytail: o timeout inclui fila do navegador (6 conexões/host) + corpo; várias imagens grandes estouravam 10s
+  const response = await apiRequest(fileUrl(key, download), { timeoutMs: 120_000 });
   if (!response.ok) throw new Error('file_download_failed');
   return response.blob();
 }

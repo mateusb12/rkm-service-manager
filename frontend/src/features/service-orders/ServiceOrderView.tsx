@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { ArrowLeft, ArrowRight, Check, Plus, Save } from 'lucide-react';
 import { ReadinessButton } from '../../shared/ui/ReadinessButton';
@@ -15,7 +16,7 @@ import {
   SERVICE_ENTRY_DEFAULT_STAGES,
   SERVICE_ENTRY_STAGE_RESPONSIBILITIES,
 } from './model';
-import { deleteServiceEntry, getServiceEntry, loadServiceEntries, loadServiceEntryStages, saveServiceEntry } from './service';
+import { getServiceEntry, loadServiceEntries, loadServiceEntryStages, saveServiceEntry } from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
 import { createDemoServiceEntry } from './demo-fixture';
@@ -60,6 +61,7 @@ export const ServiceOrderView = ({ user }) => {
   const isBudgetOnlyUser = canEditBudget && !canEditAssignedOrders;
   const canViewOrders = can(user, 'service.view_assigned') || can(user, 'service.view_status');
   const showDevGuides = useLocalDevelopment();
+  const navigate = useNavigate();
   const [form, setForm] = useState(() => createEmptyServiceEntry());
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
   const [entries, setEntries] = useState([]);
@@ -69,7 +71,6 @@ export const ServiceOrderView = ({ user }) => {
   const [error, setError] = useState('');
   const [highlightMissingStock, setHighlightMissingStock] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
-  const [deletingOrderId, setDeletingOrderId] = useState('');
   const [openingOrderId, setOpeningOrderId] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -469,40 +470,6 @@ export const ServiceOrderView = ({ user }) => {
     }
   };
 
-  const deleteEntry = async (entry) => {
-    const confirmed = window.confirm(`Excluir a OS ${entry.orderNumber} e as fotos salvas no sistema? Esta ação não pode ser desfeita.`);
-    if (!confirmed) return;
-
-    setDeletingOrderId(entry.id);
-    try {
-      const photos = [...Object.values(entry.photos || {}).flat(), ...(form.id === entry.id ? Object.values(form.photos || {}).flat() : [])];
-      await deleteServiceEntry(entry);
-      const deletedPhotos = new Set();
-      let failedPhotoCleanup = false;
-      for (const photo of photos) {
-        const photoReference = photo.key || photo.id;
-        if (!photoReference || deletedPhotos.has(photoReference)) continue;
-        deletedPhotos.add(photoReference);
-        try {
-          if (photo.key) await deleteFile(photo.key);
-          else await deleteServiceEntryPhoto(photo.id);
-        } catch {
-          failedPhotoCleanup = true;
-        }
-      }
-
-      const next = entries.filter((item) => item.id !== entry.id);
-      setEntries(next);
-      window.dispatchEvent(new Event('service-orders-changed'));
-      if (form.id === entry.id) reset();
-      if (failedPhotoCleanup) setError(`A OS ${entry.orderNumber} foi excluída, mas alguns arquivos não puderam ser removidos.`);
-    } catch {
-      setError(`Não foi possível excluir a OS ${entry.orderNumber}. Tente novamente.`);
-    } finally {
-      setDeletingOrderId('');
-    }
-  };
-
   const currentStep = stages[step] || { label: '', status: '' };
   const canEditCurrentStep = currentStep.canEdit !== false;
   const currentStepReadiness = getReadiness(getMissingServiceEntryFields(form, currentStep.id));
@@ -719,33 +686,28 @@ export const ServiceOrderView = ({ user }) => {
                                 className="service-entry-delete w-9 h-9 !p-0 inline-flex items-center justify-center"
                                 aria-label={`Excluir OS ${entry.orderNumber}`}
                                 title={`Excluir OS ${entry.orderNumber}`}
-                                disabled={deletingOrderId === entry.id}
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  deleteEntry(entry);
+                                  navigate(`/delete/${encodeURIComponent(entry.id)}`);
                                 }}
                               >
-                                {deletingOrderId === entry.id ? (
-                                  <span aria-hidden="true">…</span>
-                                ) : (
-                                  <svg
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.8"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    aria-hidden="true"
-                                  >
-                                    <path d="M3 6h18" />
-                                    <path d="M8 6V4h8v2" />
-                                    <path d="M7 6l1 14h8l1-14" />
-                                    <path d="M10 10v6" />
-                                    <path d="M14 10v6" />
-                                  </svg>
-                                )}
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M3 6h18" />
+                                  <path d="M8 6V4h8v2" />
+                                  <path d="M7 6l1 14h8l1-14" />
+                                  <path d="M10 10v6" />
+                                  <path d="M14 10v6" />
+                                </svg>
                               </button>
                             )}
                           </div>

@@ -9,7 +9,7 @@ import { ClientsView } from './features/pcp/clients';
 import { PopulatorView } from './features/populator';
 import { PriceCatalogView, type PriceCatalogPage } from './features/commercial/price-catalog';
 import { RoadmapView } from './features/roadmap';
-import { ServiceOrderView } from './features/service-orders';
+import { ServiceOrderDeleteView, ServiceOrderView } from './features/service-orders';
 import { UsersView } from './features/admin/users';
 import { CleanSidebar, CleanTopBar, OperationalPlaceholder, SIDEBAR_ITEMS, viewFromPath } from './app/navigation';
 
@@ -75,6 +75,8 @@ const App = () => {
       });
     }
     if (view === 'populator') return React.createElement(PopulatorView);
+    const deleteOrderMatch = location.pathname.match(/^\/delete\/(.+)$/);
+    if (deleteOrderMatch) return React.createElement(ServiceOrderDeleteView, { id: decodeURIComponent(deleteOrderMatch[1]), user });
     if (view === 'receiving') return React.createElement(ServiceOrderView, { user });
     if (view === 'dashboard') {
       return React.createElement(DashboardView, {

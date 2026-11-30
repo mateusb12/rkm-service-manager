@@ -2,6 +2,7 @@
 
 export const viewFromPath = (pathname) => {
   const view = pathname.replace(/^\/+/, '').split('/')[0];
+  if (view === 'delete') return 'receiving'; // tela de exclusão de OS fica sob Recebimento
   return view && SIDEBAR_ITEMS.some((item) => item.key === view) ? view : 'dashboard';
 };
 
