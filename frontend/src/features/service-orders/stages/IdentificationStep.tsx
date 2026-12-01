@@ -6,15 +6,19 @@ import { listActiveUsers } from '../../auth/security/service';
 import { CYLINDER_OPTIONAL_ITEMS, isCylinderOrderType } from '../model';
 import { SERVICE_ENTRY_ORDER_TYPE_ICONS, SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES } from './constants';
 import { ServiceEntrySection } from './common';
+import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
 
-export const ServiceOrderIdentificationStep = ({ form, set }) => {
-  const locked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
+export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false }) => {
+  const stageLocked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
+  const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, stageLocked, canUnlock);
+  // Backend rejects category/component changes once disassembly timing started (disassembly_preparation_locked).
+  const choicesLocked = locked || Boolean(form.disassemblyTimingVersion);
 
   return (
     <>
       <ServiceEntrySection title="Identificação inicial" description="A oficina identifica o tipo de peça antes da avaliação e desmontagem.">
         <Field label="Categoria do equipamento" required className="md:col-span-3">
-          <LockableField locked={locked} showIcon={false} className="service-entry-choice-lock">
+          <LockableField locked={choicesLocked} showIcon={false} className="service-entry-choice-lock">
             <div className="service-entry-order-types" role="radiogroup" aria-label="Categoria do equipamento">
               {Object.entries(SERVICE_ENTRY_ORDER_TYPE_ICONS).map(([type, icon]) => {
                 const selected = form.orderType === type;
@@ -39,7 +43,7 @@ export const ServiceOrderIdentificationStep = ({ form, set }) => {
                         aria-hidden="true"
                         className={`h-full w-full object-contain ${SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES[type] || ''}`}
                       />
-                      {locked && selected && <Lock className="service-entry-choice-lock-icon" size={14} aria-hidden="true" />}
+                      {choicesLocked && selected && <Lock className="service-entry-choice-lock-icon" size={14} aria-hidden="true" />}
                     </span>
                     <span className="text-xs font-medium">{type}</span>
                   </button>
@@ -49,7 +53,7 @@ export const ServiceOrderIdentificationStep = ({ form, set }) => {
           </LockableField>
         </Field>
         <Field label="Equipamento" required className="md:col-span-2">
-          <LockableField locked={locked}>
+          <LockableField locked={locked} onUnlock={onUnlock}>
             <TextInput
               value={form.equipment}
               onChange={(value) => set('equipment', value)}
@@ -64,7 +68,7 @@ export const ServiceOrderIdentificationStep = ({ form, set }) => {
               className="md:col-span-3"
               hint="Marque os componentes existentes. Eles serão avaliados na desmontagem."
             >
-              <LockableField locked={locked} showIcon={false} className="service-entry-choice-lock">
+              <LockableField locked={choicesLocked} showIcon={false} className="service-entry-choice-lock">
                 <MultiSelectCheckboxes
                   values={form.cylinderOptionalItems}
                   onChange={(value) => set('cylinderOptionalItems', value)}
@@ -111,7 +115,7 @@ export const ServiceOrderIdentificationStep = ({ form, set }) => {
           </LockableField>
         </Field>
         <Field label="Recebido por" required>
-          <LockableField locked={locked} className="lockable-field-icon-left">
+          <LockableField locked={locked} onUnlock={onUnlock} className="lockable-field-icon-left">
             <SearchableSelector
               value={form.receivedBy}
               loadOptions={listActiveUsers}
@@ -126,12 +130,12 @@ export const ServiceOrderIdentificationStep = ({ form, set }) => {
           </LockableField>
         </Field>
         <Field label="Entregue por">
-          <LockableField locked={locked}>
+          <LockableField locked={locked} onUnlock={onUnlock}>
             <TextInput value={form.deliveredBy} onChange={(value) => set('deliveredBy', value)} placeholder="Motorista / cliente" />
           </LockableField>
         </Field>
         <Field label="Acessórios / itens recebidos" className="md:col-span-2">
-          <LockableField locked={locked}>
+          <LockableField locked={locked} onUnlock={onUnlock}>
             <TextArea
               rows={2}
               value={form.receivedAccessories}

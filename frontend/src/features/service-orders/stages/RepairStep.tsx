@@ -1,4 +1,4 @@
-import { Clock3, Lock } from 'lucide-react';
+import { Check, Clock3, Lock } from 'lucide-react';
 
 import { Field } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
@@ -58,6 +58,8 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
   const completedTasksByTime = tasks
     .map(({ component, line, lineIndex }) => ({
       key: `${component}-${lineIndex}`,
+      component,
+      line,
       completedAt: Date.parse(line.repairCompletedAt || ''),
     }))
     .filter(({ completedAt }) => Number.isFinite(completedAt))
@@ -205,6 +207,41 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
           </p>
         )}
       </div>
+
+      {started && (
+        <section className="md:col-span-3 service-entry-repair-timeline" aria-label="Linha do tempo do reparo">
+          <h3 className="text-sm font-semibold text-slate-200">Linha do tempo</h3>
+          <ol className="service-entry-repair-timeline-list">
+            <li className="service-entry-repair-timeline-event is-start">
+              <span className="service-entry-repair-timeline-marker" aria-hidden="true" />
+              <div>
+                <strong>Reparo iniciado</strong>
+                <p>
+                  {formatOperationalDateTimeBR(form.repairStartedAt)} por {form.repairMechanic}.
+                </p>
+              </div>
+            </li>
+            {completedTasksByTime.map(({ key, component, line }) => {
+              const elapsed = elapsedByTask.get(key);
+
+              return (
+                <li key={key} className="service-entry-repair-timeline-event">
+                  <span className="service-entry-repair-timeline-marker is-complete" aria-hidden="true">
+                    <Check size={11} strokeWidth={3} />
+                  </span>
+                  <div>
+                    <strong>{line.budgetItem}</strong>
+                    <p>
+                      {formatCompactDateTimeBR(line.repairCompletedAt)} · {component}
+                    </p>
+                    {elapsed && <p>Concluído em {elapsed.duration}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
     </ServiceEntrySection>
   );
 };

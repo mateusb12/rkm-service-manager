@@ -861,9 +861,12 @@ export const ServiceOrderView = ({ user }) => {
                 addPhotos={addPhotos}
                 removePhoto={removePhoto}
                 fieldsLocked={Boolean(form.id && progressStep > 0)}
+                canUnlock={user?.role === 'admin'}
               />
             ) : null}
-            {!canEditCurrentStep ? null : step === 1 ? <ServiceOrderIdentificationStep form={form} set={set} /> : null}
+            {!canEditCurrentStep ? null : step === 1 ? (
+              <ServiceOrderIdentificationStep form={form} set={set} canUnlock={user?.role === 'admin'} />
+            ) : null}
             {canEditCurrentStep && currentStep.id === 'desmontagem' && (
               <ServiceOrderDisassemblyStep
                 form={form}
