@@ -179,6 +179,14 @@ body {
   top: 50%;
   transform: translateY(-50%);
 }
+.lockable-field-client-selector .lockable-field-icon {
+  right: 12px;
+  top: 20px;
+  transform: translateY(-50%);
+}
+.lockable-field-client-selector .absolute.inset-y-0.right-2 {
+  right: 2.75rem;
+}
 .service-entry-choice-lock-icon {
   position: absolute;
   top: 0;

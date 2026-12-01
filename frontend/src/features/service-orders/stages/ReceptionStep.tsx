@@ -1,4 +1,5 @@
 import { Field, TextInput } from '../../../shared/ui/form-controls';
+import { LockableField } from '../../../shared/ui/LockableField';
 import { ClientSelector } from '../../pcp/clients';
 import { ServiceEntryPhotoField, ServiceEntrySection, ServiceOrderInvoiceFileField } from './common';
 
@@ -19,32 +20,38 @@ export const ServiceOrderReceptionStep = ({
       description="Registre somente o necessário para abrir a OS. A identificação técnica fica para a oficina."
     >
       <Field label="Cliente" required className="md:col-span-2">
-        <ClientSelector
-          value={form.client}
-          disabled={fieldsLocked}
-          onSelect={(client) => {
-            set('client', client.nomeFantasia);
-            set('clientId', client.id);
-          }}
-          onClear={() => {
-            set('client', '');
-            set('clientId', null);
-          }}
-        />
+        <LockableField locked={fieldsLocked} className="lockable-field-client-selector">
+          <ClientSelector
+            value={form.client}
+            disabled={fieldsLocked}
+            onSelect={(client) => {
+              set('client', client.nomeFantasia);
+              set('clientId', client.id);
+            }}
+            onClear={() => {
+              set('client', '');
+              set('clientId', null);
+            }}
+          />
+        </LockableField>
       </Field>
       <Field label="Nº da OS" required hint={form.id ? 'Identificador fixo após a abertura da OS.' : undefined}>
-        <TextInput value={form.orderNumber} onChange={(value) => set('orderNumber', value)} placeholder="Ex.: 254186" disabled={!!form.id} />
+        <LockableField locked={Boolean(form.id)}>
+          <TextInput value={form.orderNumber} onChange={(value) => set('orderNumber', value)} placeholder="Ex.: 254186" disabled={!!form.id} />
+        </LockableField>
       </Field>
     </ServiceEntrySection>
     <div className="service-entry-receiving-media-grid">
       <ServiceEntrySection title="Nota fiscal / documento" description="Registre o número e anexe uma única nota fiscal ou documento de entrada.">
         <Field label="Número da NF / documento" className="md:col-span-3" hint="Opcional — use N/A para registrar ausência de documento.">
-          <TextInput
-            value={form.invoiceNumber}
-            onChange={(value) => set('invoiceNumber', value)}
-            placeholder="Número da NF, N/A ou deixe em branco"
-            disabled={fieldsLocked}
-          />
+          <LockableField locked={fieldsLocked}>
+            <TextInput
+              value={form.invoiceNumber}
+              onChange={(value) => set('invoiceNumber', value)}
+              placeholder="Número da NF, N/A ou deixe em branco"
+              disabled={fieldsLocked}
+            />
+          </LockableField>
         </Field>
         <div className="md:col-span-3">
           <ServiceOrderInvoiceFileField
