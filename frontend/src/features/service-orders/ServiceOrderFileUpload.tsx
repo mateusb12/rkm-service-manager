@@ -197,7 +197,13 @@ const ServiceOrderFileDropzone = ({
     onDragLeave={locked ? undefined : onDragLeave}
     onDrop={locked ? undefined : onDrop}
   >
-    <input type="file" accept={accept} onChange={onChange} disabled={uploading || locked} />
+    <input
+      type="file"
+      accept={accept}
+      capture={accept === 'image/*' ? 'environment' : undefined}
+      onChange={onChange}
+      disabled={uploading || locked}
+    />
     <span className="service-entry-invoice-add-icon" aria-hidden="true">
       ＋
     </span>
