@@ -6,6 +6,8 @@ from typing import Any, Callable
 from datetime import timezone
 
 from .model import ServiceOrder
+from .disassembly import is_cylinder, normalize_disassembly_checklist
+from .repair import repair_items_completed
 from ..file_storage.model import serialize_file
 from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
 from .stages import SERVICE_ORDER_STAGES, STAGE_LABELS, STAGE_STATUSES, ServiceOrderStage
@@ -47,8 +49,6 @@ def _section(
 
 
 def _build_service_order_payload(order: ServiceOrder) -> dict[str, Any]:
-    from .disassembly import normalize_disassembly_checklist
-
     payload = normalize_disassembly_checklist(order.payload or {})
     if order.client:
         payload["client"] = order.client.nome_fantasia or order.client.razao_social
@@ -144,6 +144,21 @@ def serialize_service_order_summary(order: ServiceOrder) -> dict[str, Any]:
         "status": order.status,
         "stage": stage.value,
         "stageLabel": STAGE_LABELS[stage],
+        "awaitingDisassembly": (
+            is_cylinder(payload)
+            and stage.value in {"recebimento", "identificacao", "desmontagem"}
+            and not payload.get("disassemblyTimingVersion")
+        ),
+        "awaitingCustomerApproval": (
+            stage == ServiceOrderStage.ORCAMENTO
+            and payload.get("approvalStatus", "Pendente") == "Pendente"
+        ),
+        "awaitingRepair": (
+            stage in {ServiceOrderStage.ORCAMENTO, ServiceOrderStage.REPARO}
+            and payload.get("approvalStatus") == "Aprovada"
+            and not payload.get("repairTimingVersion")
+        ),
+        "repairItemsCompleted": repair_items_completed(payload),
         "updatedAt": _utc_iso(order.updated_at),
     }
 

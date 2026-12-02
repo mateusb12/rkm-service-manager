@@ -2,27 +2,43 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
 import { mapServiceEntryToDashboardService } from './model';
-import { PriorityTag, StatusTag } from '../../shared/ui/tags';
+import { StatusTag } from '../../shared/ui/tags';
 import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
-import { can } from '../auth/security/capabilities';
 
-const KPICard = ({ label, value, hint, accent, icon }) => (
-  <div className="rkm-card kpi-card">
-    <div className="kpi-header">
-      <div className="kpi-label text-xs text-slate-400 uppercase tracking-wide">{label}</div>
-      <div className={`kpi-icon rounded-lg flex items-center justify-center ${accent}`}>{icon}</div>
-    </div>
-    <div className="kpi-value text-2xl font-semibold">{value}</div>
-    <div className="kpi-hint text-xs text-slate-500">{hint}</div>
-  </div>
-);
+const KPICard = ({ label, value, accent, icon, onClick, active = false, illustrated = false }) => {
+  const content = (
+    <>
+      <div className={`kpi-icon rounded-lg flex items-center justify-center ${accent}${illustrated ? ' kpi-icon-illustrated' : ''}`}>{icon}</div>
+      <div className="kpi-content">
+        <div className="kpi-label">{label}</div>
+        <div className="kpi-value">{value}</div>
+      </div>
+    </>
+  );
 
-export const DashboardView = ({ onOpenServiceEntry, user }) => {
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={`rkm-card kpi-card kpi-card-selectable${active ? ' is-selected' : ''}`}
+        onClick={onClick}
+        aria-pressed={active}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div className="rkm-card kpi-card">{content}</div>;
+};
+
+export const DashboardView = () => {
   const showDevGuides = useLocalDevelopment();
   const [entries, setEntries] = useState([]);
   const [stages, setStages] = useState([]);
   const [loadingEntries, setLoadingEntries] = useState(true);
+  const [selectedFilter, setSelectedFilter] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -49,10 +65,17 @@ export const DashboardView = ({ onOpenServiceEntry, user }) => {
   }, []);
 
   const services = useMemo(() => entries.map((entry) => mapServiceEntryToDashboardService(entry, stages)), [entries, stages]);
-  const open = services.filter((s) => /(execu|análise|recebido|pendente)/i.test(s.status)).length;
-  const blocked = services.filter((s) => /bloque/i.test(s.status)).length;
-  const approved = services.filter((s) => /(aprovad|liberad|finalizad)/i.test(s.status)).length;
-  const pending = services.filter((s) => /(bloque|pendente|aguardando|triagem)/i.test(s.status)).length;
+  const awaitingDisassembly = services.filter((service) => service.awaitingDisassembly).length;
+  const awaitingCustomerApproval = services.filter((service) => service.awaitingCustomerApproval).length;
+  const awaitingRepair = services.filter((service) => service.awaitingRepair).length;
+  const repairItemsCompleted = services.filter((service) => service.repairItemsCompleted).length;
+  const visibleServices = selectedFilter ? services.filter((service) => service[selectedFilter]) : services;
+  const selectedFilterLabel = {
+    awaitingDisassembly: 'aguardando desmontagem',
+    awaitingCustomerApproval: 'aguardando aprovação do cliente',
+    awaitingRepair: 'aguardando reparo',
+    repairItemsCompleted: 'com reparo finalizado',
+  }[selectedFilter];
 
   return (
     <div className="p-4 md:p-6 space-y-6">
@@ -63,27 +86,43 @@ export const DashboardView = ({ onOpenServiceEntry, user }) => {
         />
       )}
 
-      <div className="rkm-card operations-header">
-        <div className="operations-identity">
-          <div className="operations-kicker">ORDENS DE SERVIÇO</div>
-          <h1 className="text-xl md:text-2xl font-semibold">Visão geral das OS</h1>
-          <p className="operations-description">Acompanhe as ordens cadastradas em Criar ordem de serviço, com status, responsável e etapa atual.</p>
-        </div>
-        {can(user, 'service.create') && (
-          <div className="operations-actions">
-            <div className="operations-actions-title">Ação rápida</div>
-            <button className="btn btn-primary operations-new" onClick={onOpenServiceEntry}>
-              + Nova OS
-            </button>
-          </div>
-        )}
-      </div>
-
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KPICard label="Em andamento" value={open} hint="OS cadastradas" accent="bg-blue-500/20 text-blue-300" icon="◫" />
-        <KPICard label="Finalizadas / liberadas" value={approved} hint="OS concluídas" accent="bg-emerald-500/20 text-emerald-300" icon="✓" />
-        <KPICard label="Bloqueados" value={blocked} hint="Segurança / rastreabilidade" accent="bg-rose-500/20 text-rose-300" icon="⊘" />
-        <KPICard label="Pendências" value={pending} hint="Bloqueios e aguardando" accent="bg-amber-500/20 text-amber-300" icon="!" />
+        <KPICard
+          label="Aguardando desmontagem"
+          value={awaitingDisassembly}
+          accent="bg-blue-500/20 text-blue-300"
+          icon={<img className="kpi-illustration" src="/assets/desmontagem.png" alt="" />}
+          onClick={() => setSelectedFilter((selected) => (selected === 'awaitingDisassembly' ? null : 'awaitingDisassembly'))}
+          active={selectedFilter === 'awaitingDisassembly'}
+          illustrated
+        />
+        <KPICard
+          label="Aguardando aprovação do cliente"
+          value={awaitingCustomerApproval}
+          accent="bg-amber-500/20 text-amber-300"
+          icon={<img className="kpi-illustration" src="/assets/cliente-aprovou.png" alt="" />}
+          onClick={() => setSelectedFilter((selected) => (selected === 'awaitingCustomerApproval' ? null : 'awaitingCustomerApproval'))}
+          active={selectedFilter === 'awaitingCustomerApproval'}
+          illustrated
+        />
+        <KPICard
+          label="Aguardando reparo"
+          value={awaitingRepair}
+          accent="bg-violet-500/20 text-violet-300"
+          icon={<img className="kpi-illustration" src="/assets/reparo.png?v=2" alt="" />}
+          onClick={() => setSelectedFilter((selected) => (selected === 'awaitingRepair' ? null : 'awaitingRepair'))}
+          active={selectedFilter === 'awaitingRepair'}
+          illustrated
+        />
+        <KPICard
+          label="Finalizadas"
+          value={repairItemsCompleted}
+          accent="bg-emerald-500/20 text-emerald-300"
+          icon={<img className="kpi-illustration" src="/assets/finalizados.png" alt="" />}
+          onClick={() => setSelectedFilter((selected) => (selected === 'repairItemsCompleted' ? null : 'repairItemsCompleted'))}
+          active={selectedFilter === 'repairItemsCompleted'}
+          illustrated
+        />
       </div>
 
       <div className="rkm-card overflow-hidden">
@@ -91,51 +130,66 @@ export const DashboardView = ({ onOpenServiceEntry, user }) => {
           <span className="sec-bullet" />
           <div className="text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
           <span className="text-xs text-slate-500">
-            {services.length} OS cadastrada{services.length === 1 ? '' : 's'}
+            {selectedFilter
+              ? `${visibleServices.length} de ${services.length} OS ${selectedFilterLabel}`
+              : `${services.length} OS cadastrada${services.length === 1 ? '' : 's'}`}
           </span>
         </div>
         {loadingEntries ? (
           <div className="px-5 py-10 text-center text-sm text-slate-500">Carregando OS...</div>
-        ) : services.length === 0 ? (
+        ) : visibleServices.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-slate-500">
-            Nenhuma OS cadastrada ainda. Crie uma ordem de serviço para acompanhar o andamento aqui.
+            {services.length === 0
+              ? 'Nenhuma OS cadastrada ainda. Crie uma ordem de serviço para acompanhar o andamento aqui.'
+              : `Nenhuma OS ${selectedFilterLabel}.`}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-slate-400 text-xs uppercase tracking-wide">
-                  {['OS / Laudo', 'Origem', 'Cliente', 'Equipamento', 'Técnico', 'Data', 'Status', 'Prioridade', 'Etapa', 'Ações'].map((label) => (
-                    <th key={label} className="text-left font-medium px-5 py-3">
+                  {[
+                    { label: 'OS / Laudo', className: 'dashboard-order-column' },
+                    { label: 'Cliente', className: 'dashboard-client-column' },
+                    { label: 'Equipamento', className: 'dashboard-equipment-column' },
+                    { label: 'Data', className: 'dashboard-date-column' },
+                    { label: 'Idade', className: 'dashboard-age-column' },
+                    { label: 'Etapa', className: 'dashboard-stage-column' },
+                    { label: 'Status', className: 'dashboard-status-column' },
+                  ].map(({ label, className }) => (
+                    <th key={label} className={`text-left font-medium px-5 py-3 ${className}`}>
                       {label}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {services.map((service) => (
+                {visibleServices.map((service) => (
                   <tr key={service.id} className="border-t border-rkmborder hover:bg-rkmcard2/40 transition">
                     <td className="px-5 py-3 font-medium text-slate-100">{service.id}</td>
-                    <td className="px-5 py-3">
-                      <span className="tag tag-blue">RCM</span>
-                    </td>
                     <td className="px-5 py-3 text-slate-300">{service.client}</td>
-                    <td className="px-5 py-3 text-slate-300">{service.equipment}</td>
-                    <td className="px-5 py-3 text-slate-300">{service.tech}</td>
+                    <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
+                      {service.equipment}
+                    </td>
                     <td className="px-5 py-3 text-slate-400">{service.date}</td>
+                    <td className="px-5 py-3 text-slate-400">{service.age}</td>
+                    <td className="px-5 py-3">
+                      <div
+                        className="dashboard-mini-stepper"
+                        role="img"
+                        aria-label={`Etapa ${service.step} de ${service.stepTotal}: ${service.stageLabel}`}
+                      >
+                        {Array.from({ length: service.stepTotal }, (_, index) => (
+                          <span
+                            key={index}
+                            className={`dashboard-mini-stepper-dot${index + 1 < service.step ? ' is-complete' : ''}${index + 1 === service.step ? ' is-current' : ''}`}
+                            title={service.stageLabels[index] || `Etapa ${index + 1}`}
+                          />
+                        ))}
+                      </div>
+                    </td>
                     <td className="px-5 py-3 text-center">
                       <StatusTag status={service.status} className="table-tag table-status" />
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      <PriorityTag priority={service.priority} className="table-tag table-priority" />
-                    </td>
-                    <td className="px-5 py-3 text-slate-400">
-                      {service.step}/{service.stepTotal}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <button className="text-slate-400 hover:text-blue-300 px-2" title="Visualizar">
-                        ◉
-                      </button>
                     </td>
                   </tr>
                 ))}

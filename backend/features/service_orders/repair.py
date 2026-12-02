@@ -18,6 +18,12 @@ def _budget_line_references(payload):
             yield item, item, 0
 
 
+def repair_items_completed(payload):
+    """Return whether the OS has repair items and every repair checkbox is complete."""
+    lines = list(_budget_line_references(payload))
+    return bool(lines) and all(line.get("repairCompletedAt") for _, line, _ in lines)
+
+
 def _user_reference(user):
     return {"id": user.id, "name": user.name}
 
