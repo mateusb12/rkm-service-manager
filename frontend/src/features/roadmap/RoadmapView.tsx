@@ -4,13 +4,14 @@ import React, { useState } from 'react';
 import { Tooltip } from '../../Tooltip';
 import { getLiveFeatureMetric, listPersistedFeatureMetrics, type FeatureMetricDraft } from './dev-feature-metrics-service';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
+import { useCurrentGitBranch } from '../../shared/useCurrentGitBranch';
 import { formatRoadmapDate } from '../../shared/utils/date';
 import { getRoadmapVersionTimebox } from '../time/roadmap-time';
 import { formatDuration } from '../../utils/DurationPicker';
 import type { RoadmapFeature } from './roadmap-model';
 import { RoadmapFeatureCard } from './RoadmapFeatureCard';
 import { RoadmapGanttLocalDev } from './RoadmapGanttLocalDev';
-import { getAreaProjections, ROADMAP } from './roadmap-data';
+import { getAreaProjections, getRoadmapFeatureForBranch, ROADMAP } from './roadmap-data';
 
 const COLORS = {
   V0: {
@@ -94,6 +95,8 @@ function roadmapDateKey(date: Date) {
 
 export function RoadmapView() {
   const localDevelopmentEnabled = useLocalDevelopment();
+  const currentBranch = useCurrentGitBranch();
+  const currentBranchFeatureId = getRoadmapFeatureForBranch(currentBranch)?.id;
   const [viewMode, setViewMode] = useState<'version' | 'area'>('version');
   const [versionId, setVersionId] = useState('V0');
   const [areaId, setAreaId] = useState('pcp');
@@ -275,6 +278,7 @@ export function RoadmapView() {
     <RoadmapFeatureCard
       key={item.id}
       item={item}
+      isCurrentBranch={item.id === currentBranchFeatureId}
       expanded={featureId === item.id}
       localDevelopmentEnabled={localDevelopmentEnabled}
       completed={item.state === 'Concluída'}

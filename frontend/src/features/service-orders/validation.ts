@@ -11,6 +11,7 @@ const REQUIRED_FIELDS_BY_STAGE = {
     ['orderType', 'Categoria do equipamento'],
     ['equipment', 'Equipamento'],
     ['arrivalMethod', 'Como chegou'],
+    ['disassemblyOperator', 'Responsável pela desmontagem'],
   ],
   desmontagem: [['disassemblyOperator', 'Responsável pela desmontagem']],
   orcamento: [],

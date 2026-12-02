@@ -131,7 +131,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'Preparação da peritagem do cilindro',
             'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem aparece na etapa 2 do stepper.\nA desmontagem apresenta campos separados para diagnóstico e componentes.',
             'Em andamento',
-            [0, 1, 2],
+            [0, 1, 2, 3],
             'features/pcp/fila',
           ),
           feature(
@@ -396,15 +396,14 @@ const BRANCH_TOOLTIP_FEATURE_IDS: Record<string, string> = {
   'features/pcp/fila': 'oficina/diagnostico-minimo',
 };
 
-export function getIncompleteAcceptanceCriteriaForBranch(branch: string): string[] {
+export function getRoadmapFeatureForBranch(branch: string): RoadmapFeature | undefined {
   const candidates = ROADMAP.flatMap((version) => version.areas.flatMap((area) => area.features.filter((item) => item.branch === branch)));
   const preferredFeatureId = BRANCH_TOOLTIP_FEATURE_IDS[branch];
-  const feature = preferredFeatureId
-    ? candidates.find((item) => item.id === preferredFeatureId)
-    : candidates.length === 1
-      ? candidates[0]
-      : undefined;
+  return preferredFeatureId ? candidates.find((item) => item.id === preferredFeatureId) : candidates.length === 1 ? candidates[0] : undefined;
+}
 
+export function getIncompleteAcceptanceCriteriaForBranch(branch: string): string[] {
+  const feature = getRoadmapFeatureForBranch(branch);
   if (!feature) return [];
 
   return feature.acceptance.split('\n').filter((_, index) => !feature.completedAcceptanceCriteria.includes(index));

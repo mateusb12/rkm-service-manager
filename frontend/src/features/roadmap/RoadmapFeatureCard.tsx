@@ -5,6 +5,7 @@ import type { RoadmapFeature } from './roadmap-model';
 
 type RoadmapFeatureCardProps = {
   item: RoadmapFeature;
+  isCurrentBranch: boolean;
   expanded: boolean;
   localDevelopmentEnabled: boolean;
   completed: boolean;
@@ -15,6 +16,7 @@ type RoadmapFeatureCardProps = {
 
 export function RoadmapFeatureCard({
   item,
+  isCurrentBranch,
   expanded,
   localDevelopmentEnabled,
   completed,
@@ -27,15 +29,17 @@ export function RoadmapFeatureCard({
   return (
     <article
       className={`rounded-lg border transition ${
-        displayedState === 'Concluída'
-          ? 'border-emerald-400/35 bg-emerald-400/[0.06] shadow-[0_0_18px_rgba(52,211,153,.06)]'
-          : displayedState === 'Em andamento'
-            ? 'border-orange-400/30 bg-orange-400/[0.05]'
-            : 'border-rkmborder bg-rkmbg/50'
+        isCurrentBranch
+          ? 'border-orange-400/50 bg-orange-400/[0.12] shadow-[0_0_24px_rgba(251,146,60,.3)]'
+          : displayedState === 'Concluída'
+            ? 'border-emerald-400/35 bg-emerald-400/[0.06] shadow-[0_0_18px_rgba(52,211,153,.06)]'
+            : displayedState === 'Em andamento'
+              ? 'border-orange-400/30 bg-orange-400/[0.05]'
+              : 'border-rkmborder bg-rkmbg/50'
       }`}
     >
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-2 p-3 text-left">
-        <span className="text-sm text-slate-200">
+        <span className={`text-sm ${isCurrentBranch ? 'font-semibold text-slate-50' : 'text-slate-200'}`}>
           {expanded ? '▾' : '▸'} {item.title}
         </span>
         <span className={`tag ${displayedState === 'Concluída' ? 'tag-emerald' : displayedState === 'Em andamento' ? 'tag-orange' : 'tag-slate'}`}>

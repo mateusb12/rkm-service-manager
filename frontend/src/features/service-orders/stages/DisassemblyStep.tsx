@@ -3,8 +3,6 @@ import { Lock } from 'lucide-react';
 import { BulletTextArea, Field, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
 import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
-import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
-import { listActiveUsers } from '../../auth/security/service';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
 import { createEmptyDisassemblyChecklist, isCylinderOrderType } from '../model';
@@ -52,32 +50,15 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
   return (
     <ServiceEntrySection title="Desmontagem" description="Preserve a identidade da OS e registre como os componentes foram encontrados.">
       <Field label="Responsável pela desmontagem *">
-        {started || legacyAdvanced ? (
-          <LockableField locked>
-            <div
-              className="rkm-input zenit-field"
-              aria-label={`Responsável pela desmontagem: ${form.disassemblyOperator}. Campo bloqueado após o início.`}
-              title="Bloqueado após o início da desmontagem"
-            >
-              {form.disassemblyOperator}
-            </div>
-          </LockableField>
-        ) : (
-          <SearchableSelector
-            value={form.disassemblyOperator}
-            loadOptions={listActiveUsers}
-            getOptionKey={(user) => user.id}
-            getOptionLabel={(user) => user.name}
-            getOptionDescription={(user) => `${user.roleLabel} · ${user.email}`}
-            placeholder="Nome, e-mail ou perfil"
-            listLabel="Mecânicos ativos"
-            filterOption={(user, search) =>
-              (!search || `${user.name} ${user.email} ${user.roleLabel}`.toLocaleLowerCase('pt-BR').includes(search)) && user.role === 'mechanic'
-            }
-            onSelect={(user) => set('disassemblyOperator', user.name)}
-            onClear={() => set('disassemblyOperator', '')}
-          />
-        )}
+        <LockableField locked>
+          <div
+            className="rkm-input zenit-field"
+            aria-label={`Responsável pela desmontagem: ${form.disassemblyOperator || 'não atribuído na identificação'}. Campo definido na identificação.`}
+            title="Definido na etapa Identificação"
+          >
+            {form.disassemblyOperator || 'Não atribuído na identificação'}
+          </div>
+        </LockableField>
       </Field>
       {isCylinderOrderType(form.orderType) && (
         <>

@@ -6,28 +6,12 @@ import { GitBranch } from 'lucide-react';
 import { Tooltip } from '../../Tooltip';
 import { SIDEBAR_ITEMS } from './config';
 import { LOCAL_DEVELOPMENT_AVAILABLE, toggleLocalDevelopment, useLocalDevelopment } from '../../shared/dev/local-development';
+import { useCurrentGitBranch } from '../../shared/useCurrentGitBranch';
 import { getIncompleteAcceptanceCriteriaForBranch } from '../../features/roadmap/roadmap-data';
 
 export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRoadmap, subpageTitle, onSubpageBack }) => {
   const localDevelopmentEnabled = useLocalDevelopment();
-  const [currentBranch, setCurrentBranch] = React.useState(import.meta.env.VITE_GIT_BRANCH || 'unknown');
-  React.useEffect(() => {
-    let active = true;
-    const updateBranch = () => {
-      fetch('/__rkm/git-branch', { cache: 'no-store' })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((payload) => {
-          if (active && payload?.branch) setCurrentBranch(payload.branch);
-        })
-        .catch(() => {});
-    };
-    updateBranch();
-    const interval = window.setInterval(updateBranch, 2000);
-    return () => {
-      active = false;
-      window.clearInterval(interval);
-    };
-  }, []);
+  const currentBranch = useCurrentGitBranch();
   const branchTooltip = [`[${currentBranch}]`, ...getIncompleteAcceptanceCriteriaForBranch(currentBranch).map((criterion) => `- ${criterion}`)].join(
     '\n',
   );
