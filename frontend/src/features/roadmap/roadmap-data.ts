@@ -6,13 +6,14 @@ const feature = (
   acceptance: string,
   state: RoadmapFeatureState = 'Planejada',
   completedAcceptanceCriteria: number[] = [],
+  branch = `features/${id}`,
 ): RoadmapFeature => ({
   id,
   title,
   acceptance,
   state,
   completedAcceptanceCriteria,
-  branch: `features/${id}`,
+  branch,
 });
 
 // RKM_V4_DEV_ONLY_CONSTRUCTION
@@ -92,15 +93,15 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'pcp/abertura-os',
             'Entrada e abertura da OS',
-            'O PCP consegue abrir uma OS com o cliente selecionado e registrar o equipamento ou material recebido com os dados disponíveis na chegada.\nO sistema gera automaticamente um número único e aleatório para a OS, sem exigir preenchimento manual.\nA nota fiscal pode ser informada, marcada como N/A ou complementada posteriormente.',
-            'Concluída',
+            'O PCP consegue abrir uma OS com o cliente selecionado e registrar o equipamento ou material recebido com os dados disponíveis na chegada.\nO sistema gera automaticamente um número único e aleatório para a OS, sem exigir preenchimento manual.\nA nota fiscal pode ser informada, marcada como N/A ou complementada posteriormente.\nO campo “Recebido por” é opcional e não impede salvar ou avançar a OS quando estiver vazio.',
+            'Em andamento',
             [0, 1, 2],
           ),
           feature(
             'pcp/fila',
             'Encaminhamento da OS ao mecânico',
-            'O PCP consegue encaminhar uma OS para um mecânico pelo nome e consultar as OS em andamento.\nConsegue identificar a situação atual, com quem a OS está e se o serviço já começou.',
-            'Concluída',
+            'O PCP consegue encaminhar uma OS para um mecânico pelo nome e consultar as OS em andamento.\nConsegue identificar a situação atual, com quem a OS está e se o serviço já começou.\nO filtro “Andamento” inclui OS nas etapas de recebimento, identificação ou desmontagem.\nO filtro “Aprovadas” inclui OS cujo orçamento foi aprovado pelo cliente.\nO filtro “Reprovadas” inclui OS cujo orçamento foi recusado pelo cliente; o rótulo “Bloqueadas” não é usado para representar essa decisão.\nO filtro “Pendente” identifica OS com estoque incompleto.\nO filtro “Finalizado” identifica serviços concluídos que aguardam entrega ao cliente.\nA navegação lateral continua visível e utilizável em telas responsivas.\nEm dispositivo móvel, o usuário consegue abrir a câmera e anexar uma foto à OS.',
+            'Em andamento',
             [0, 1],
           ),
           feature(
@@ -118,9 +119,10 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/diagnostico-minimo',
             'Preparação da peritagem do cilindro',
-            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.',
-            'Concluída',
+            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem aparece na etapa 2 do stepper.\nA desmontagem apresenta campos separados para diagnóstico e componentes.',
+            'Em andamento',
             [0, 1, 2],
+            'features/pcp/fila',
           ),
           feature(
             'oficina/peritagem-cilindro',
@@ -132,7 +134,10 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/execucao-minima',
             'Andamento do serviço',
-            'A oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.',
+            'O stepper e as telas usam “Execução” no lugar de “Reparo”.\nA oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.\nO Admin consegue reiniciar a etapa 5 de execução.',
+            'Planejada',
+            [],
+            'features/pcp/fila',
           ),
         ],
       },
@@ -161,8 +166,8 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'admin/usuarios',
             'Gestão de usuários',
-            'O administrador consegue cadastrar, consultar, editar e desativar usuários do sistema.\nCada funcionário possui seu próprio login e um perfil de acesso: Admin, Mecânico, PCP ou Comercial.\nUsuários ativos com perfil Mecânico ficam disponíveis para seleção como responsáveis nas telas da oficina.',
-            'Concluída',
+            'O administrador consegue cadastrar, consultar, editar e desativar usuários do sistema.\nCada funcionário possui seu próprio login e um perfil de acesso: Admin, Mecânico, PCP, Comercial ou Supervisor de oficina.\nO perfil Supervisor de oficina pode ser atribuído a um usuário.\nUsuários ativos com perfil Mecânico ficam disponíveis para seleção como responsáveis nas telas da oficina.\nNa tela de usuários, cada mecânico fica associado a uma das três bancadas fixas da oficina.\nComo regra temporária, o perfil PCP recebe as mesmas permissões do perfil Admin.',
+            'Em andamento',
             [0, 1, 2],
           ),
         ],
@@ -278,7 +283,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/bancadas',
             'Cadastro de bancadas',
-            'É possível cadastrar, editar e consultar as bancadas da oficina.\nUsuários ativos com perfil Mecânico podem ser vinculados às bancadas.\nÉ possível identificar bancadas livres ou ocupadas e a OS atendida quando houver.',
+            'A oficina possui três bancadas fixas.\nÉ possível identificar bancadas livres ou ocupadas e a OS atendida quando houver.',
           ),
           feature(
             'oficina/nao-aplicavel',
@@ -300,7 +305,10 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'comercial/orcamento-minimo',
             'Orçamento',
-            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário.\nA decisão pode ser registrada como aprovada, em revisão ou recusada.',
+            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário.\nA decisão do cliente fica registrada na OS como aprovada ou reprovada.\nA decisão pode ficar em revisão enquanto aguarda resposta do cliente.',
+            'Planejada',
+            [],
+            'features/pcp/orcamento',
           ),
         ],
       },
