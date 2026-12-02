@@ -116,7 +116,9 @@ export const ServiceOrderDeleteView = ({ id, user }) => {
 
   const photos = entry ? Object.values(entry.photos || {}).flat() : [];
   const fields = entry ? Object.entries(entry).filter(([key, value]) => !HIDDEN_FIELDS.has(key) && isFilled(value)) : [];
-  const checklist = (entry?.disassemblyChecklist || []).filter((item) => item.status || item.notes || item.budgetItem);
+  const checklist = (entry?.disassemblyChecklist || []).filter(
+    (item) => item.status || item.diagnosis || item.solution || item.notes || item.budgetItem,
+  );
 
   const confirmDelete = async () => {
     setDeleting(true);
@@ -196,7 +198,8 @@ export const ServiceOrderDeleteView = ({ id, user }) => {
                   <tr>
                     <th>Componente</th>
                     <th>Situação</th>
-                    <th>Motivo</th>
+                    <th>Diagnóstico</th>
+                    <th>Solução</th>
                     <th>Item do orçamento</th>
                   </tr>
                 </thead>
@@ -205,7 +208,8 @@ export const ServiceOrderDeleteView = ({ id, user }) => {
                     <tr key={item.component}>
                       <td>{item.component}</td>
                       <td>{item.status || '—'}</td>
-                      <td>{item.notes || '—'}</td>
+                      <td>{item.diagnosis || item.notes || '—'}</td>
+                      <td>{item.solution || '—'}</td>
                       <td>
                         {(item.budgetItems?.length ? item.budgetItems.map((line) => line.budgetItem) : [item.budgetItem])
                           .filter(Boolean)

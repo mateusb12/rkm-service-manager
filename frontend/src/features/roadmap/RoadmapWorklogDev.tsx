@@ -265,6 +265,11 @@ const WORKLOG: Record<string, WorkEntry[]> = {
       description:
         'Registro dos dados técnicos do cilindro no recebimento (diâmetros interno e externo, comprimento, diâmetro da haste e itens opcionais) e lista dos componentes na desmontagem com campo de observações. (Adiantado na branch features/pcp/fila.)',
     },
+    {
+      category: 'Produto',
+      description:
+        'Separação do registro de cada componente não conforme em Diagnóstico e Solução, com os dois campos obrigatórios para avançar a OS. Em Vedação, a Solução aceita vários itens em linhas separadas. Justificativas antigas são carregadas como Diagnóstico e podem ser complementadas com a solução. (Adiantado na branch features/pcp/fila.)',
+    },
   ],
   'oficina/peritagem-cilindro': [
     {

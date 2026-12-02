@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .disassembly import apply_disassembly_transition
+from .disassembly import apply_disassembly_transition, normalize_disassembly_checklist
 from .policy import can_update_service_order
 from .repair import apply_repair_transition
 from .stages import SERVICE_ORDER_STAGES, STAGE_STATUSES, ServiceOrderStage, parse_stage
@@ -136,6 +136,8 @@ def _merge_commercial_budget_payload(existing: dict, incoming: dict) -> dict:
 
 def update_service_order(existing: dict, incoming: dict, user, current_status: str) -> ServiceOrderUpdateResult:
     """Coordinate one service-order update through its role and transition rules."""
+    existing = normalize_disassembly_checklist(existing)
+    incoming = normalize_disassembly_checklist(incoming)
     current_stage = parse_stage(existing.get("stage", "recebimento"))
     requested_stage = parse_stage(incoming["stage"])
     is_downgrade = SERVICE_ORDER_STAGES.index(requested_stage) < SERVICE_ORDER_STAGES.index(current_stage)

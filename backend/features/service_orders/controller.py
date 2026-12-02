@@ -17,7 +17,7 @@ except ImportError:
 
 from .model import ArrivalMethod, ServiceOrder
 from . import service_order_orchestrator as orchestrator
-from .disassembly import is_cylinder
+from .disassembly import is_cylinder, normalize_disassembly_checklist
 try:
     from ..clients.repository import find_client
     from ..file_storage.repository import find_record_by_id
@@ -76,6 +76,7 @@ def _validated_payload():
     normalized.pop("invoiceFile", None)
     normalized.pop("client", None)
     normalized.pop("arrivalMethod", None)
+    normalized = normalize_disassembly_checklist(normalized)
     if g.current_user.role == "pcp":
         for field in (
             "cylinderInternalDiameter",

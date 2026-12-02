@@ -13,6 +13,8 @@ import {
   normalizeOrderNumber,
   normalizeCylinderComponent,
   normalizeCylinderComponents,
+  normalizeDisassemblyChecklist,
+  updateDisassemblyStatus,
   SERVICE_ENTRY_DEFAULT_STAGES,
   SERVICE_ENTRY_STAGE_RESPONSIBILITIES,
 } from './model';
@@ -270,7 +272,7 @@ export const ServiceOrderView = ({ user }) => {
               disassembly_already_started: 'Conflito: a desmontagem já foi iniciada. Reabra a OS para ver o horário registrado.',
               confirmed_evaluation_locked: 'Conflito: esta avaliação já foi confirmada e está travada. Reabra a OS.',
               disassembly_preparation_incomplete: 'Informe responsável, dimensões válidas e componentes antes de começar.',
-              justification_required: 'Informe a justificativa da não conformidade antes de avançar.',
+              diagnosis_and_solution_required: 'Informe o diagnóstico e a solução de cada item não conforme antes de avançar.',
               evaluation_before_start: 'Comece a desmontagem antes de avaliar componentes.',
               disassembly_incomplete: 'Confirme todos os componentes antes de avançar.',
               disassembly_preparation_locked: 'Conflito: responsável ou dimensões foram alterados após o início. Reabra a OS.',
@@ -313,9 +315,7 @@ export const ServiceOrderView = ({ user }) => {
 
   const startDisassembly = () => persistEntry(undefined, step, { disassemblyAction: 'start' });
   const assessComponent = (index, status) => {
-    const checklist = form.disassemblyChecklist.map((item, position) =>
-      position === index ? { ...item, status, ...(status === 'Conforme' ? { notes: '' } : {}) } : item,
-    );
+    const checklist = form.disassemblyChecklist.map((item, position) => (position === index ? updateDisassemblyStatus(item, status) : item));
     return persistEntry(undefined, step, { disassemblyChecklist: checklist, disassemblyAction: 'assess', disassemblyIndex: index });
   };
   const saveRepairMechanic = () => persistEntry(undefined, step, { repairAction: 'assign_mechanic' });
@@ -432,7 +432,7 @@ export const ServiceOrderView = ({ user }) => {
       setInvoiceFileIsExisting(false);
       const emptyEntry = createEmptyServiceEntry();
 
-      const previousChecklist = Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : [];
+      const previousChecklist = normalizeDisassemblyChecklist(Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : []);
       const legacyAdvanced = !detail.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(detail.stage);
       const legacyWithAssessments = !detail.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
       const preserveChecklist = legacyAdvanced || legacyWithAssessments || detail.disassemblyTimingVersion;

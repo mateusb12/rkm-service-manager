@@ -3347,8 +3347,8 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 
 .service-entry-checklist-notes-input {
   box-sizing: border-box;
-  height: var(--checklist-media-height);
-  min-height: var(--checklist-media-height);
+  height: auto;
+  min-height: 120px;
 }
 
 @media (max-width: 700px) {

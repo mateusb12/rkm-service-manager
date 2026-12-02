@@ -8,7 +8,27 @@ DIMENSIONS = (
     "cylinderInternalDiameter", "cylinderExternalDiameter", "cylinderLength",
     "cylinderStroke", "cylinderRodDiameter",
 )
-TECHNICAL_FIELDS = ("component", "status", "notes", "firstAssessedAt", "confirmedAt", "confirmedBy")
+TECHNICAL_FIELDS = ("component", "status", "diagnosis", "solution", "firstAssessedAt", "confirmedAt", "confirmedBy")
+
+
+def normalize_disassembly_checklist(payload):
+    """Move legacy component notes into diagnosis while preserving the saved text."""
+    normalized = dict(payload or {})
+    if "disassemblyChecklist" not in normalized:
+        return normalized
+
+    checklist = []
+    for item in normalized.get("disassemblyChecklist") or []:
+        if not isinstance(item, dict):
+            checklist.append(item)
+            continue
+        migrated = dict(item)
+        legacy_notes = migrated.pop("notes", None)
+        migrated.setdefault("diagnosis", legacy_notes or "")
+        migrated.setdefault("solution", "")
+        checklist.append(migrated)
+    normalized["disassemblyChecklist"] = checklist
+    return normalized
 
 
 def is_cylinder(payload):
@@ -30,6 +50,10 @@ def _evaluation_equal(old, new):
     return all(old.get(key) == new.get(key) for key in ("component", "status", "firstAssessedAt", "confirmedAt", "confirmedBy"))
 
 
+def _evaluation_details_equal(old, new):
+    return all(old.get(key) == new.get(key) for key in ("diagnosis", "solution"))
+
+
 def _photo(payload, index):
     return (payload.get("photos") or {}).get(f"disassemblyChecklist-{index}", [])
 
@@ -44,7 +68,7 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
         if before.get("confirmedAt"):
             incoming_items = incoming.get("disassemblyChecklist") or []
             if (position >= len(incoming_items) or not _evaluation_equal(before, incoming_items[position])
-                    or (current_stage != "desmontagem" and (before.get("notes") != incoming_items[position].get("notes")
+                    or (current_stage != "desmontagem" and (not _evaluation_details_equal(before, incoming_items[position])
                         or _photo(old, position) != _photo(incoming, position)))):
                 return "confirmed_evaluation_locked"
     if active and incoming.get("orderType") != old.get("orderType"):
@@ -129,7 +153,7 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
     for position, (before, after) in enumerate(zip(previous, items)):
         if before.get("confirmedAt"):
             if (not _evaluation_equal(before, after)
-                    or (current_stage != "desmontagem" and (before.get("notes") != after.get("notes")
+                    or (current_stage != "desmontagem" and (not _evaluation_details_equal(before, after)
                         or _photo(old, position) != _photo(incoming, position)))):
                 return "confirmed_evaluation_locked"
         elif position != index or action is None:
@@ -159,7 +183,9 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
     if requested_stage != "desmontagem" and current_stage == "desmontagem":
         if not incoming.get("disassemblyComplete"):
             return "disassembly_incomplete"
-        if any(item.get("status") == "Não conforme" and not str(item.get("notes") or "").strip() for item in items):
-            return "justification_required"
+        if any(item.get("status") == "Não conforme" and (
+            not str(item.get("diagnosis") or "").strip() or not str(item.get("solution") or "").strip()
+        ) for item in items):
+            return "diagnosis_and_solution_required"
     incoming["disassemblyTimingVersion"] = 1
     return None

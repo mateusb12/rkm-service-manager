@@ -129,9 +129,9 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/diagnostico-minimo',
             'Preparação da peritagem do cilindro',
-            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem aparece na etapa 2 do stepper.\nA desmontagem apresenta campos separados para diagnóstico e componentes.',
+            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem aparece na etapa 2 do stepper.\nCada componente não conforme tem campos separados para diagnóstico e solução. Em Vedação, a solução aceita vários itens em linhas separadas.',
             'Em andamento',
-            [0, 1, 2, 3],
+            [0, 1, 2, 3, 4],
             'features/pcp/fila',
           ),
           feature(

@@ -47,7 +47,9 @@ def _section(
 
 
 def _build_service_order_payload(order: ServiceOrder) -> dict[str, Any]:
-    payload = dict(order.payload or {})
+    from .disassembly import normalize_disassembly_checklist
+
+    payload = normalize_disassembly_checklist(order.payload or {})
     if order.client:
         payload["client"] = order.client.nome_fantasia or order.client.razao_social
     payload["clientId"] = order.client_id

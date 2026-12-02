@@ -60,7 +60,8 @@ export const createEmptyDisassemblyChecklist = (components = []) =>
   components.map((component) => ({
     component,
     status: '',
-    notes: '',
+    diagnosis: '',
+    solution: '',
     firstAssessedAt: null,
     confirmedAt: null,
     confirmedBy: null,
@@ -72,6 +73,33 @@ export const createEmptyDisassemblyChecklist = (components = []) =>
     stockReceived: false,
     budgetItems: [],
   }));
+
+export const normalizeDisassemblyChecklist = (checklist = []) =>
+  checklist.map((item) => ({
+    ...item,
+    diagnosis: item.diagnosis ?? item.notes ?? '',
+    solution: item.solution ?? '',
+  }));
+
+export const updateDisassemblyStatus = (item, status) => ({
+  ...item,
+  status,
+  ...(status === 'Conforme' ? { diagnosis: '', solution: '' } : {}),
+});
+
+export const formatDisassemblySolution = (item) =>
+  item.component === 'Vedação'
+    ? String(item.solution || '')
+        .split('\n')
+        .map((line) => line.replace(/^\s*(?:•|[-*])\s*/, '').trim())
+        .filter(Boolean)
+        .join('; ')
+    : item.solution || '';
+
+export const getDisassemblyAssessmentLines = (item) => [
+  `Diagnóstico: ${item.diagnosis || '—'}`,
+  `Solução: ${formatDisassemblySolution(item) || '—'}`,
+];
 
 export const getServiceOrderBudgetLines = (item) => {
   const emptyLine = {

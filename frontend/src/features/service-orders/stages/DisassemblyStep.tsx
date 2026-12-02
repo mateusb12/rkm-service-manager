@@ -5,7 +5,7 @@ import { LockableField } from '../../../shared/ui/LockableField';
 import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
-import { createEmptyDisassemblyChecklist, isCylinderOrderType } from '../model';
+import { createEmptyDisassemblyChecklist, isCylinderOrderType, updateDisassemblyStatus } from '../model';
 import { ServiceEntryChecklistFileField, ServiceEntrySection } from './common';
 
 const elapsedTime = (start, end) => {
@@ -33,13 +33,11 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
   const disassemblyFinishedAt = form.disassemblyComplete && form.disassemblyEndedAt ? form.disassemblyEndedAt : lastConfirmationAt;
 
   const updateItem = (index, key, value) => {
-    if (!started || saving || photoBusy || (checklist[index]?.confirmedAt && key !== 'notes')) return;
+    if (!started || saving || photoBusy || (checklist[index]?.confirmedAt && !['diagnosis', 'solution'].includes(key))) return;
     const next = checklist.map((item, itemIndex) =>
       itemIndex === index
         ? {
-            ...item,
-            [key]: value,
-            ...(key === 'status' && value === 'Conforme' ? { notes: '' } : {}),
+            ...(key === 'status' ? updateDisassemblyStatus(item, value) : { ...item, [key]: value }),
           }
         : item,
     );
@@ -244,37 +242,44 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
                                 onSelectExisting={(file) => set('photos', { ...form.photos, [photoCategory]: [file] })}
                               />
                             </div>
-                            <div className="service-entry-checklist-notes">
-                              <label className="service-entry-checklist-notes-label" htmlFor={`disassembly-note-${index}`}>
-                                Justificativa <span aria-hidden="true">*</span>
-                              </label>
-                              {item.component === 'Vedação' ? (
-                                <LockableField locked={Boolean(legacyAdvanced)}>
-                                  <BulletTextArea
-                                    rows={5}
-                                    className="service-entry-checklist-notes-input w-full resize-y"
-                                    value={item.notes}
-                                    readOnly={Boolean(legacyAdvanced)}
-                                    disabled={saving || photoBusy}
-                                    onChange={(value) => updateItem(index, 'notes', value)}
-                                    placeholder="Descreva cada não conformidade em uma linha..."
-                                  />
-                                </LockableField>
-                              ) : (
-                                <LockableField locked={Boolean(legacyAdvanced)}>
-                                  <textarea
-                                    id={`disassembly-note-${index}`}
-                                    rows={5}
-                                    className="rkm-input zenit-field service-entry-checklist-notes-input w-full resize-y"
-                                    value={item.notes}
-                                    readOnly={Boolean(legacyAdvanced)}
-                                    disabled={saving || photoBusy}
-                                    onChange={(event) => updateItem(index, 'notes', event.target.value)}
-                                    placeholder="Explique o motivo da não conformidade..."
-                                    aria-label={`Motivo da não conformidade em ${item.component}`}
-                                  />
-                                </LockableField>
-                              )}
+                            <div className="service-entry-checklist-notes grid gap-3">
+                              {[
+                                { key: 'diagnosis', label: 'Diagnóstico', placeholder: 'O que foi encontrado?' },
+                                { key: 'solution', label: 'Solução', placeholder: 'O que precisa ser feito?' },
+                              ].map(({ key, label, placeholder }) => (
+                                <div key={key}>
+                                  <label className="service-entry-checklist-notes-label" htmlFor={`disassembly-${key}-${index}`}>
+                                    {label} <span aria-hidden="true">*</span>
+                                  </label>
+                                  {item.component === 'Vedação' && key === 'solution' ? (
+                                    <LockableField locked={Boolean(legacyAdvanced)}>
+                                      <BulletTextArea
+                                        rows={3}
+                                        className="service-entry-checklist-notes-input w-full resize-y"
+                                        value={item[key] || ''}
+                                        readOnly={Boolean(legacyAdvanced)}
+                                        disabled={saving || photoBusy}
+                                        onChange={(value) => updateItem(index, key, value)}
+                                        placeholder="Descreva cada serviço em uma linha..."
+                                      />
+                                    </LockableField>
+                                  ) : (
+                                    <LockableField locked={Boolean(legacyAdvanced)}>
+                                      <textarea
+                                        id={`disassembly-${key}-${index}`}
+                                        rows={3}
+                                        className="rkm-input zenit-field service-entry-checklist-notes-input w-full resize-y"
+                                        value={item[key] || ''}
+                                        readOnly={Boolean(legacyAdvanced)}
+                                        disabled={saving || photoBusy}
+                                        onChange={(event) => updateItem(index, key, event.target.value)}
+                                        placeholder={placeholder}
+                                        aria-label={`${label} da não conformidade em ${item.component}`}
+                                      />
+                                    </LockableField>
+                                  )}
+                                </div>
+                              ))}
                             </div>
                           </div>
                         </div>

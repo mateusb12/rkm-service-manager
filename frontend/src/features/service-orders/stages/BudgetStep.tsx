@@ -5,7 +5,7 @@ import { listPriceCatalogItems } from '../../commercial/price-catalog/service';
 import { PRICE_CATALOG_UNITS } from '../../commercial/price-catalog/model';
 import { formatPriceCents, formatPriceInput, parsePriceInput } from '../../../utils/currency';
 import { ServiceOrderBudgetReport } from '../ServiceOrderBudgetReport';
-import { getServiceOrderBudgetLines } from '../model';
+import { getDisassemblyAssessmentLines, getServiceOrderBudgetLines } from '../model';
 import { ServiceEntrySection } from './common';
 
 export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, saving = false, readOnly = false, onStockReceivedChange }) => {
@@ -23,16 +23,6 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
   const getBudgetLines = getServiceOrderBudgetLines;
   const isManualBudgetLine = (line) => line.budgetItemId == null && Boolean(line.budgetItem || line.budgetUnit);
 
-  const getBudgetNotes = (item) => {
-    if (item.component !== 'Vedação') return item.notes || 'Sem observação informada.';
-
-    const notes = String(item.notes || '')
-      .split('\n')
-      .map((line) => line.replace(/^\s*(?:•|[-*])\s*/, '').trim())
-      .filter(Boolean);
-
-    return notes.length > 0 ? notes : ['Sem observação informada.'];
-  };
   const updateBudgetLine = (component, lineIndex, changes, persist = false) => {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
     const updatedChecklist = checklist.map((item) => {
@@ -94,7 +84,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
               <thead>
                 <tr>
                   <th scope="col">Componente</th>
-                  <th scope="col">Observação da desmontagem</th>
+                  <th scope="col">Diagnóstico / solução</th>
                   <th scope="col">Item</th>
                   <th scope="col">Quantidade</th>
                   <th scope="col">Valor unitário</th>
@@ -118,15 +108,11 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                             <strong>{item.component}</strong>
                           </td>
                           <td rowSpan={lines.length}>
-                            {item.component === 'Vedação' ? (
-                              <div className="service-entry-budget-notes">
-                                {getBudgetNotes(item).map((note, noteIndex) => (
-                                  <div key={`${item.component}-note-${noteIndex}`}>• {note}</div>
-                                ))}
-                              </div>
-                            ) : (
-                              getBudgetNotes(item)
-                            )}
+                            <div className="service-entry-budget-notes">
+                              {getDisassemblyAssessmentLines(item).map((note, noteIndex) => (
+                                <div key={`${item.component}-note-${noteIndex}`}>{note}</div>
+                              ))}
+                            </div>
                           </td>
                         </>
                       )}

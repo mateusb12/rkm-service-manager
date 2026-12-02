@@ -106,10 +106,11 @@ export const getMissingServiceEntryFields = (form, stageId) => {
     if (form.disassemblyTimingVersion && !form.disassemblyComplete) missing.push('conclusão do checklist');
     missing.push(...setup.components);
     selectedComponents.forEach((component) => {
-      const item = checklist.find((checklistItem) => checklistItem.component === component) || { component, status: '', notes: '' };
+      const item = checklist.find((checklistItem) => checklistItem.component === component) || { component, status: '', diagnosis: '', solution: '' };
       if (!item.confirmedAt) missing.push(`${component}: avaliação`);
-      if (item.status === 'Não conforme' && !String(item.notes || '').trim()) {
-        missing.push(`${component}: motivo da não conformidade`);
+      if (item.status === 'Não conforme') {
+        if (!String(item.diagnosis || '').trim()) missing.push(`${component}: diagnóstico`);
+        if (!String(item.solution || '').trim()) missing.push(`${component}: solução`);
       }
     });
 

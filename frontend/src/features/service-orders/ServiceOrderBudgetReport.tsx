@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileDown } from 'lucide-react';
 
-import { isCylinderOrderType, normalizeOrderNumber } from './model';
+import { getDisassemblyAssessmentLines, isCylinderOrderType, normalizeOrderNumber } from './model';
 import { formatDateLabel, formatLongDateTimeBR, parseStoredDateTime } from '../../shared/utils/date';
 import { formatPriceCents } from '../../utils/currency';
 import { getFilePreviewUrl } from '../files/service';
@@ -31,7 +31,8 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
       const lines = rows.filter((row) => row.component === item.component);
       const [first, ...rest] = lines.length ? lines : [null];
       const span = rest.length ? ` rowspan="${rest.length + 1}"` : '';
-      return `<tr><td${span}>${esc(item.component)}</td><td${span}>${show(item.status)}</td><td class="notes"${span}>${show(item.notes)}</td>${budgetCells(first)}</tr>${rest
+      const justification = getDisassemblyAssessmentLines(item).join('\n');
+      return `<tr><td${span}>${esc(item.component)}</td><td${span}>${show(item.status)}</td><td class="notes"${span}>${show(justification)}</td>${budgetCells(first)}</tr>${rest
         .map((row) => `<tr>${budgetCells(row)}</tr>`)
         .join('')}`;
     })
@@ -96,7 +97,7 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
     </dl>
     ${
       checklistRows
-        ? `<table style="margin:8px 0"><thead><tr><th>Componente</th><th>Situação</th><th style="width:24%">Motivo / justificativa</th><th style="width:22%">Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
+        ? `<table style="margin:8px 0"><thead><tr><th>Componente</th><th>Situação</th><th style="width:24%">Diagnóstico / solução</th><th style="width:22%">Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
       <tbody>${checklistRows}</tbody><tfoot><tr><th colspan="7" class="num">Total do orçamento</th><th class="num">${formatPriceCents(totalCents)}</th></tr></tfoot></table>`
         : '<p class="muted">Nenhum componente avaliado.</p>'
     }
