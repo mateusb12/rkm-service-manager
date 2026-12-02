@@ -337,16 +337,16 @@ select.rkm-input {
   min-width: 112px;
 }
 .dashboard-order-column {
-  width: 18%;
+  width: 17%;
 }
 .dashboard-client-column {
-  width: 21%;
+  width: 19%;
 }
 .dashboard-equipment-column {
-  width: 13%;
+  width: 18%;
 }
 .dashboard-date-column {
-  width: 13%;
+  width: 11%;
 }
 .dashboard-age-column {
   width: 7%;

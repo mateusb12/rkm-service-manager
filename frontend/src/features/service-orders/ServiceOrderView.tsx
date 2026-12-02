@@ -1,6 +1,6 @@
 // @ts-nocheck
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ArrowLeft, ArrowRight, Check, Plus, Save } from 'lucide-react';
 import { ReadinessButton } from '../../shared/ui/ReadinessButton';
@@ -64,6 +64,8 @@ export const ServiceOrderView = ({ user }) => {
   const canViewOrders = can(user, 'service.view_assigned') || can(user, 'service.view_status');
   const showDevGuides = useLocalDevelopment();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedOrderNumber = searchParams.get('order');
   const [form, setForm] = useState(() => createEmptyServiceEntry());
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
   const [entries, setEntries] = useState([]);
@@ -78,6 +80,7 @@ export const ServiceOrderView = ({ user }) => {
   const savingRef = useRef(false);
   const persistEntryRef = useRef(null);
   const savedBudgetSnapshotRef = useRef('');
+  const requestedOrderOpenedRef = useRef('');
   const [uploadingChecklist, setUploadingChecklist] = useState(false);
   const uploadingChecklistRef = useRef(false);
 
@@ -430,51 +433,64 @@ export const ServiceOrderView = ({ user }) => {
     if (await persistEntry(undefined, persistedStep)) setError('');
   };
 
-  const openEntry = async (entry) => {
-    setError('');
-    setOpeningOrderId(entry.id);
-    try {
-      const detail = await getServiceEntry(entry.id);
-      setInvoiceFileIsExisting(false);
-      const emptyEntry = createEmptyServiceEntry();
+  const openEntry = useCallback(
+    async (entry) => {
+      setError('');
+      setOpeningOrderId(entry.id);
+      try {
+        const detail = await getServiceEntry(entry.id);
+        setInvoiceFileIsExisting(false);
+        const emptyEntry = createEmptyServiceEntry();
 
-      const previousChecklist = normalizeDisassemblyChecklist(Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : []);
-      const legacyAdvanced = !detail.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(detail.stage);
-      const legacyWithAssessments = !detail.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
-      const preserveChecklist = legacyAdvanced || legacyWithAssessments || detail.disassemblyTimingVersion;
-      const selectedComponents = preserveChecklist
-        ? (detail.cylinderOptionalItems || []).length
-          ? detail.cylinderOptionalItems
-          : previousChecklist.map((item) => item.component)
-        : normalizeCylinderComponents(detail.cylinderOptionalItems);
-      const disassemblyChecklist = preserveChecklist
-        ? previousChecklist
-        : selectedComponents.map((component) => {
-            const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
-            return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
-          });
+        const previousChecklist = normalizeDisassemblyChecklist(Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : []);
+        const legacyAdvanced = !detail.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(detail.stage);
+        const legacyWithAssessments = !detail.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
+        const preserveChecklist = legacyAdvanced || legacyWithAssessments || detail.disassemblyTimingVersion;
+        const selectedComponents = preserveChecklist
+          ? (detail.cylinderOptionalItems || []).length
+            ? detail.cylinderOptionalItems
+            : previousChecklist.map((item) => item.component)
+          : normalizeCylinderComponents(detail.cylinderOptionalItems);
+        const disassemblyChecklist = preserveChecklist
+          ? previousChecklist
+          : selectedComponents.map((component) => {
+              const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
+              return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
+            });
 
-      setForm({
-        ...emptyEntry,
-        ...detail,
-        cylinderOptionalItems: selectedComponents,
-        disassemblyChecklist,
-        disassemblyStartedAt: detail.disassemblyStartedAt || '',
-        photos: { ...emptyEntry.photos, ...(detail.photos || {}) },
-      });
-      savedBudgetSnapshotRef.current = getBudgetSnapshot({ ...detail, disassemblyChecklist });
-      setStep(
-        isBudgetOnlyUser
-          ? getServiceEntryStageIndex(stages, 'orcamento')
-          : getServiceEntryStageIndex(stages, detail.availableThroughStage || detail.stage),
-      );
-      requestAnimationFrame(() => document.querySelector('.service-entry-stepper')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-    } catch {
-      setError(`Não foi possível abrir a OS ${entry.orderNumber}.`);
-    } finally {
-      setOpeningOrderId('');
-    }
-  };
+        setForm({
+          ...emptyEntry,
+          ...detail,
+          cylinderOptionalItems: selectedComponents,
+          disassemblyChecklist,
+          disassemblyStartedAt: detail.disassemblyStartedAt || '',
+          photos: { ...emptyEntry.photos, ...(detail.photos || {}) },
+        });
+        savedBudgetSnapshotRef.current = getBudgetSnapshot({ ...detail, disassemblyChecklist });
+        setStep(
+          isBudgetOnlyUser
+            ? getServiceEntryStageIndex(stages, 'orcamento')
+            : getServiceEntryStageIndex(stages, detail.availableThroughStage || detail.stage),
+        );
+        requestAnimationFrame(() => document.querySelector('.service-entry-stepper')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      } catch {
+        setError(`Não foi possível abrir a OS ${entry.orderNumber}.`);
+      } finally {
+        setOpeningOrderId('');
+      }
+    },
+    [isBudgetOnlyUser, stages],
+  );
+
+  useEffect(() => {
+    if (!requestedOrderNumber || loadingEntries || requestedOrderOpenedRef.current === requestedOrderNumber) return;
+
+    const requestedEntry = entries.find((entry) => entry.orderNumber === requestedOrderNumber || entry.id === requestedOrderNumber);
+    if (!requestedEntry) return;
+
+    requestedOrderOpenedRef.current = requestedOrderNumber;
+    void openEntry(requestedEntry);
+  }, [requestedOrderNumber, loadingEntries, entries, openEntry]);
 
   const currentStep = stages[step] || { label: '', status: '' };
   const canEditCurrentStep = currentStep.canEdit !== false;

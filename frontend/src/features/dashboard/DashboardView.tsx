@@ -1,5 +1,6 @@
 // @ts-nocheck
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
 import { mapServiceEntryToDashboardService } from './model';
 import { StatusTag } from '../../shared/ui/tags';
@@ -34,6 +35,7 @@ const KPICard = ({ label, value, accent, icon, onClick, active = false, illustra
 };
 
 export const DashboardView = () => {
+  const navigate = useNavigate();
   const showDevGuides = useLocalDevelopment();
   const [entries, setEntries] = useState([]);
   const [stages, setStages] = useState([]);
@@ -165,7 +167,18 @@ export const DashboardView = () => {
               </thead>
               <tbody>
                 {visibleServices.map((service) => (
-                  <tr key={service.id} className="border-t border-rkmborder hover:bg-rkmcard2/40 transition">
+                  <tr
+                    key={service.id}
+                    className="cursor-pointer border-t border-rkmborder hover:bg-rkmcard2/40 transition"
+                    tabIndex={0}
+                    aria-label={`Abrir OS ${service.id}`}
+                    onClick={() => navigate(`/receiving?order=${encodeURIComponent(service.id)}`)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return;
+                      event.preventDefault();
+                      navigate(`/receiving?order=${encodeURIComponent(service.id)}`);
+                    }}
+                  >
                     <td className="px-5 py-3 font-medium text-slate-100">{service.id}</td>
                     <td className="px-5 py-3 text-slate-300">{service.client}</td>
                     <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
