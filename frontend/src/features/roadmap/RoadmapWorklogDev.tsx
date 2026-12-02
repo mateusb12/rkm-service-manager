@@ -4,6 +4,13 @@ type WorkEntry = {
 };
 
 const WORKLOG: Record<string, WorkEntry[]> = {
+  'pcp/aprovacao-orcamento': [
+    {
+      category: 'Produto',
+      description:
+        'Inclusão dos controles para registrar aprovação ou recusa do orçamento pelo cliente, com data e hora geradas pelo servidor, exibição da decisão na OS e bloqueio do avanço para as próximas etapas sem aprovação.',
+    },
+  ],
   'pcp/clientes': [
     {
       category: 'Produto',

@@ -117,7 +117,9 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'pcp/aprovacao-orcamento',
             'Acompanhamento da aprovação do orçamento',
-            'O PCP registra quando o orçamento é enviado ao cliente, deixando a OS como “Aguardando aprovação”.\nO PCP registra se o cliente aprovou ou recusou o orçamento.\nA solicitação de peças só pode ser registrada depois da aprovação do cliente; orçamentos recusados não seguem para a fila de peças nem de reparo.',
+            'O PCP registra se o cliente aprovou ou recusou o orçamento.\nA solicitação de peças só pode ser registrada depois da aprovação do cliente; orçamentos recusados não seguem para a fila de peças nem de reparo.',
+            'Em andamento',
+            [0, 1],
           ),
         ],
       },
