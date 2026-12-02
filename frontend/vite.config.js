@@ -67,7 +67,19 @@ const commitDate = process.env.VITE_COMMIT_DATE || (localCommitDate !== 'unknown
 const commitTitle = process.env.VITE_COMMIT_TITLE || (localCommitTitle !== 'unknown' ? localCommitTitle : githubCommit?.title || 'unknown');
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'rkm-current-git-branch',
+      configureServer(server) {
+        server.middlewares.use('/__rkm/git-branch', (_request, response) => {
+          response.setHeader('Content-Type', 'application/json');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(JSON.stringify({ branch: gitBranch() }));
+        });
+      },
+    },
+  ],
   define: {
     'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(commit),
     'import.meta.env.VITE_COMMIT_DATE': JSON.stringify(commitDate),
