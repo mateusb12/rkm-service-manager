@@ -13,7 +13,21 @@ const git = (format) => {
     return 'unknown';
   }
 };
+const gitBranch = () => {
+  try {
+    return (
+      execSync('git -c safe.directory=/app branch --show-current', {
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .toString()
+        .trim() || 'unknown'
+    );
+  } catch {
+    return 'unknown';
+  }
+};
 const commit = process.env.VITE_COMMIT_SHA || git('%h');
+const branch = process.env.VITE_GIT_BRANCH || gitBranch();
 const localCommitDate = git('%cI');
 const localCommitTitle = git('%s');
 
@@ -58,6 +72,7 @@ export default defineConfig({
     'import.meta.env.VITE_COMMIT_SHA': JSON.stringify(commit),
     'import.meta.env.VITE_COMMIT_DATE': JSON.stringify(commitDate),
     'import.meta.env.VITE_COMMIT_TITLE': JSON.stringify(commitTitle),
+    'import.meta.env.VITE_GIT_BRANCH': JSON.stringify(branch),
   },
   server: {
     port: Number(process.env.FRONTEND_PORT || 4173),

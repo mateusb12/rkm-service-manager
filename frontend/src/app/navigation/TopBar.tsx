@@ -1,12 +1,14 @@
 // @ts-nocheck
 
 import React from 'react';
+import { GitBranch } from 'lucide-react';
 
 import { SIDEBAR_ITEMS } from './config';
 import { LOCAL_DEVELOPMENT_AVAILABLE, toggleLocalDevelopment, useLocalDevelopment } from '../../shared/dev/local-development';
 
-export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, subpageTitle, onSubpageBack }) => {
+export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRoadmap, subpageTitle, onSubpageBack }) => {
   const localDevelopmentEnabled = useLocalDevelopment();
+  const currentBranch = import.meta.env.VITE_GIT_BRANCH || 'unknown';
   const labels = {
     dashboard: 'Painel',
   };
@@ -79,6 +81,17 @@ export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, subpageT
           fill: '#f8fafc',
         }),
       ),
+    ),
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        onClick: onOpenRoadmap,
+        className: 'btn btn-ghost',
+        title: currentBranch,
+        'aria-label': `Abrir roadmap e branches. Branch: ${currentBranch}`,
+      },
+      React.createElement(GitBranch, { size: 18, 'aria-hidden': 'true' }),
     ),
     React.createElement(
       'button',

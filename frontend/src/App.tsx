@@ -109,6 +109,7 @@ const App = () => {
           darkMode,
           onToggleDarkMode: () => setDarkMode((value) => !value),
           onHide: hideTopBar,
+          onOpenRoadmap: () => handleSetView('roadmap'),
           subpageTitle:
             view === 'commercial-price-catalog' && priceCatalogPage.mode !== 'list'
               ? priceCatalogPage.mode === 'edit'
