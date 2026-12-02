@@ -112,7 +112,12 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'pcp/orcamento',
             'Orçamento da OS',
-            'Na etapa de orçamento, o PCP consulta em uma tabela compacta os componentes marcados como não conformes na desmontagem, com o motivo informado pelo mecânico (ex.: Haste com risco, vai precisar de brunimento), sem exibir fotos.\nO PCP adiciona à OS itens da tabela de preços com a quantidade necessária (ex.: 3 h de pintura) e o sistema calcula automaticamente o valor de cada item e o total.\nO orçamento fica salvo na OS. A aprovação ou recusa pelo cliente fica para a V2.',
+            'Na etapa de orçamento, o PCP consulta em uma tabela compacta os componentes marcados como não conformes na desmontagem, com o motivo informado pelo mecânico (ex.: Haste com risco, vai precisar de brunimento), sem exibir fotos.\nO PCP adiciona à OS itens da tabela de preços com a quantidade necessária (ex.: 3 h de pintura) e o sistema calcula automaticamente o valor de cada item e o total.\nO orçamento fica salvo na OS e pode ser enviado ao cliente para decisão.',
+          ),
+          feature(
+            'pcp/aprovacao-orcamento',
+            'Acompanhamento da aprovação do orçamento',
+            'O PCP registra quando o orçamento é enviado ao cliente, deixando a OS como “Aguardando aprovação”.\nO PCP registra se o cliente aprovou ou recusou o orçamento.\nA solicitação de peças só pode ser registrada depois da aprovação do cliente; orçamentos recusados não seguem para a fila de peças nem de reparo.',
           ),
         ],
       },
@@ -309,11 +314,11 @@ export const ROADMAP: RoadmapVersion[] = [
         features: [
           feature(
             'comercial/orcamento-minimo',
-            'Orçamento',
-            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário.\nA decisão do cliente fica registrada na OS como aprovada ou reprovada.\nA decisão pode ficar em revisão enquanto aguarda resposta do cliente.',
+            'Revisão comercial do orçamento',
+            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário antes do envio ao cliente.',
             'Planejada',
             [],
-            'features/pcp/orcamento',
+            'features/comercial/revisao-orcamento',
           ),
         ],
       },

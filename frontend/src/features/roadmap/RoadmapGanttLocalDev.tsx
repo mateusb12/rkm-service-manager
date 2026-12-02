@@ -95,12 +95,14 @@ const GANTT_FEATURE_ACTIONS: Record<string, string> = {
   'pcp/clientes': 'Cadastrar clientes e pesquisá-los por CNPJ, razão social ou nome fantasia.',
   'pcp/abertura-os': 'Abrir uma OS com numeração automática, identificar o equipamento e avançar sem triagem de segurança.',
   'pcp/orcamento': 'Ver as avarias da desmontagem e montar o orçamento com a tabela de preços.',
+  'pcp/aprovacao-orcamento':
+    'Registrar o envio do orçamento, a aprovação ou recusa do cliente e liberar a solicitação de peças somente após a aprovação.',
   'pcp/fila': 'Encaminhar a OS ao mecânico e consultar sua situação e responsável.',
   'oficina/bancadas': 'Cadastrar bancadas, vincular funcionários e consultar sua ocupação.',
   'oficina/diagnostico-minimo': 'Selecionar o mecânico responsável e registrar a desmontagem essencial e o diagnóstico inicial.',
   'oficina/execucao-minima': 'Atualizar o andamento do serviço, o responsável e o próximo passo.',
   'comercial/tabela-precos': 'Cadastrar e consultar materiais e serviços com seus preços.',
-  'comercial/orcamento-minimo': 'Montar um orçamento e registrar sua aprovação, revisão ou recusa.',
+  'comercial/orcamento-minimo': 'Revisar os serviços e valores do orçamento montado pelo PCP antes do envio ao cliente.',
   'finalizacao/encerramento': 'Encerrar uma OS e registrar a saída do material.',
   'finalizacao/relatorio-pdf': 'Gerar um PDF básico com os dados da OS e do serviço realizado.',
   'oficina/checklists':
