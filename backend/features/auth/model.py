@@ -11,6 +11,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 ROLE_PERMISSIONS = {
     "admin": ["*"],
     "mechanic": ["service.view_assigned", "service.edit_assigned", "authorization.request", "dashboard.mybench", "files.view", "files.manage"],
+    "workshop_supervisor": ["service.view_assigned", "service.edit_assigned", "authorization.request", "dashboard.mybench", "files.view", "files.manage"],
     "pcp": ["service.view_status", "service.create", "service.update_initial", "service.close_administrative", "dashboard.pcp", "clients.view", "clients.manage", "price_catalog.manage", "files.view", "files.manage"],
     "commercial": ["dashboard.view", "service.view_status", "service.budget.update", "price_catalog.view", "price_catalog.create"],
 }
@@ -25,6 +26,10 @@ ROLE_CAPABILITIES = {
         "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
         "ui.workshop_benches", "ui.roadmap",
     ],
+    "workshop_supervisor": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap",
+    ],
     "pcp": [
         "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
         "ui.workshop_benches", "ui.roadmap", "ui.pcp_clients", "ui.price_catalog",
@@ -32,8 +37,8 @@ ROLE_CAPABILITIES = {
     "commercial": ["ui.dashboard", "ui.receiving", "ui.price_catalog"],
 }
 
-ROLE_LABELS = {"admin": "Admin", "mechanic": "Mecânico", "pcp": "PCP", "commercial": "Comercial"}
-ADMIN_ROLE_LABELS = {"admin": "Administrador", "pcp": "PCP", "mechanic": "Mecânico", "commercial": "Comercial"}
+ROLE_LABELS = {"admin": "Admin", "mechanic": "Mecânico", "workshop_supervisor": "Supervisor de Oficina", "pcp": "PCP", "commercial": "Comercial"}
+ADMIN_ROLE_LABELS = {"admin": "Administrador", "pcp": "PCP", "mechanic": "Mecânico", "workshop_supervisor": "Supervisor de Oficina", "commercial": "Comercial"}
 
 
 class Base(DeclarativeBase):

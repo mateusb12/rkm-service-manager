@@ -213,7 +213,7 @@ def update_order(order_id: str):
         )
         if invoice_file_id and not invoice_file:
             return jsonify({"error": "invoice_file_not_found"}), 400
-        if g.current_user.role not in {"mechanic", "commercial"}:
+        if g.current_user.role not in {"mechanic", "workshop_supervisor", "commercial"}:
             order.client_id = client.id
             order.invoice_file_id = invoice_file.id if invoice_file else None
             order.arrival_method = (

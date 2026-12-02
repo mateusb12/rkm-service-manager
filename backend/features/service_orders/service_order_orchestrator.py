@@ -164,7 +164,7 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
         incoming = _merge_pcp_receiving_payload(existing, incoming)
     elif user.role == "commercial":
         incoming = _merge_commercial_budget_payload(existing, incoming)
-    elif user.role == "mechanic":
+    elif user.role in {"mechanic", "workshop_supervisor"}:
         incoming = _merge_mechanic_payload(existing, incoming, current_stage)
 
     approval_action = incoming.pop("approvalAction", None)

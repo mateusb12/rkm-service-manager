@@ -160,7 +160,7 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
     for section in visible_sections(role):
         section_payload = SECTION_SERIALIZERS[section](payload)
         result[section.value] = section_payload
-        if role in {"pcp", "mechanic", "commercial"}:
+        if role in {"pcp", "mechanic", "workshop_supervisor", "commercial"}:
             # Keep the current form compatible while exposing only permitted fields.
             if "photos" in section_payload:
                 section_payload = {**section_payload, "photos": {**result.get("photos", {}), **section_payload["photos"]}}

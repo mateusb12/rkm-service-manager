@@ -23,6 +23,7 @@ INITIAL_STAGES = {
 
 MECHANIC_EDITABLE_STAGE = ServiceOrderStage.DESMONTAGEM
 MECHANIC_REPAIR_STAGE = ServiceOrderStage.REPARO
+MECHANIC_ROLES = {"mechanic", "workshop_supervisor"}
 STAGE_SECTIONS = {
     ServiceOrderStage.RECEBIMENTO: ServiceOrderSection.RECEBIMENTO,
     ServiceOrderStage.IDENTIFICACAO: ServiceOrderSection.IDENTIFICACAO,
@@ -38,7 +39,7 @@ def can_view_service_order_stage(role: str, stage: ServiceOrderStage) -> bool:
         return True
     if role == "commercial":
         return stage == ServiceOrderStage.ORCAMENTO
-    if role == "mechanic":
+    if role in MECHANIC_ROLES:
         return stage not in INITIAL_STAGES and stage != ServiceOrderStage.ORCAMENTO
     return role == "pcp" and stage in INITIAL_STAGES
 
@@ -48,7 +49,7 @@ def can_edit_service_order_stage(role: str, stage: ServiceOrderStage) -> bool:
         return True
     if role == "commercial":
         return stage == ServiceOrderStage.ORCAMENTO
-    if role == "mechanic":
+    if role in MECHANIC_ROLES:
         return stage in {MECHANIC_EDITABLE_STAGE, MECHANIC_REPAIR_STAGE}
     return role == "pcp" and stage in INITIAL_STAGES
 
@@ -58,7 +59,7 @@ def can_advance_service_order_from(role: str, stage: ServiceOrderStage) -> bool:
         return True
     if role == "commercial":
         return stage == ServiceOrderStage.ORCAMENTO
-    if role == "mechanic":
+    if role in MECHANIC_ROLES:
         return stage == MECHANIC_EDITABLE_STAGE
     return role == "pcp" and stage in (INITIAL_STAGES | {ServiceOrderStage.DESMONTAGEM})
 
@@ -84,7 +85,7 @@ def can_update_service_order(
 ) -> bool:
     if role == "admin":
         return True
-    if role == "mechanic":
+    if role in MECHANIC_ROLES:
         if current_stage == MECHANIC_REPAIR_STAGE:
             return target_stage in {MECHANIC_REPAIR_STAGE, ServiceOrderStage.ENTREGA}
         return current_stage == MECHANIC_EDITABLE_STAGE and target_stage in {

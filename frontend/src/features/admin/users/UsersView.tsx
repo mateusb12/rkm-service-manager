@@ -21,7 +21,8 @@ import { formatLongDateTimeBR } from '../../../shared/utils/date';
 import { createUser, deactivateUser, hardDeleteUser, listUsers, updateUser, type ApiUser } from './service';
 
 type UserStatus = 'active' | 'invited' | 'suspended';
-type UserRole = 'admin' | 'pcp' | 'mechanic' | 'commercial';
+type UserRole = 'admin' | 'pcp' | 'mechanic' | 'workshop_supervisor' | 'commercial';
+const BENCH_ASSIGNMENT_ROLES: UserRole[] = ['mechanic'];
 
 type ManagedUser = {
   id: string;
@@ -46,6 +47,7 @@ const roleLabels: Record<UserRole, string> = {
   admin: 'Administrador',
   pcp: 'PCP',
   mechanic: 'Mecânico',
+  workshop_supervisor: 'Supervisor de Oficina',
   commercial: 'Comercial',
 };
 
@@ -59,6 +61,7 @@ const roleClasses: Record<UserRole, string> = {
   admin: 'border-violet-400/30 bg-violet-500/10 text-violet-300',
   pcp: 'border-amber-400/30 bg-amber-500/10 text-amber-300',
   mechanic: 'border-slate-400/30 bg-slate-500/10 text-slate-300',
+  workshop_supervisor: 'border-cyan-400/30 bg-cyan-500/10 text-cyan-300',
   commercial: 'border-blue-400/30 bg-blue-500/10 text-blue-300',
 };
 
@@ -81,6 +84,7 @@ function mapApiUser(user: ApiUser): ManagedUser {
     admin: 'from-violet-500 to-indigo-600',
     pcp: 'from-amber-500 to-orange-600',
     mechanic: 'from-sky-500 to-cyan-600',
+    workshop_supervisor: 'from-cyan-500 to-teal-600',
     commercial: 'from-blue-500 to-indigo-600',
   };
 
@@ -179,7 +183,7 @@ export function UsersView() {
       name: input.name,
       email: input.email,
       role: input.role,
-      bench: input.role === 'mechanic' ? input.bench : null,
+      bench: BENCH_ASSIGNMENT_ROLES.includes(input.role) ? input.bench : null,
       ...(input.password ? { password: input.password } : {}),
     };
 
@@ -636,8 +640,8 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
       setError('Preencha nome e e-mail para continuar.');
       return;
     }
-    if (input.role === 'mechanic' && !input.bench) {
-      setError('Selecione uma bancada para o mecânico.');
+    if (BENCH_ASSIGNMENT_ROLES.includes(input.role) && !input.bench) {
+      setError('Selecione uma bancada para o usuário da oficina.');
       return;
     }
     if (!editing && input.password.length < 8) {
@@ -760,7 +764,7 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
                 onChange={(event) => {
                   const role = event.target.value;
                   change('role', role);
-                  if (role !== 'mechanic') change('bench', '');
+                  if (!BENCH_ASSIGNMENT_ROLES.includes(role as UserRole)) change('bench', '');
                 }}
               >
                 {Object.entries(roleLabels).map(([key, label]) => (
@@ -770,7 +774,7 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
                 ))}
               </select>
             </FormField>
-            {input.role === 'mechanic' && (
+            {BENCH_ASSIGNMENT_ROLES.includes(input.role) && (
               <FormField label="Bancada" required>
                 <select className="rkm-input" value={input.bench} onChange={(event) => change('bench', event.target.value)}>
                   <option value="">Selecione uma bancada</option>
