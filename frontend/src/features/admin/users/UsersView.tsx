@@ -28,6 +28,7 @@ type ManagedUser = {
   name: string;
   email: string;
   role: UserRole;
+  bench: string | null;
   status: UserStatus;
   lastLogin: string;
   initials: string;
@@ -35,6 +36,7 @@ type ManagedUser = {
 };
 
 type UserInput = Pick<ManagedUser, 'name' | 'email' | 'role'> & {
+  bench: string;
   password: string;
   confirmPassword: string;
 };
@@ -60,6 +62,12 @@ const roleClasses: Record<UserRole, string> = {
   commercial: 'border-blue-400/30 bg-blue-500/10 text-blue-300',
 };
 
+const mechanicAliases: Record<string, string> = {
+  'Bancada 01': 'Mecânico I',
+  'Bancada 02': 'Mecânico II',
+  'Bancada 03': 'Mecânico III',
+};
+
 const statusClasses: Record<UserStatus, string> = {
   active: 'bg-emerald-400',
   invited: 'bg-amber-400',
@@ -83,6 +91,7 @@ function mapApiUser(user: ApiUser): ManagedUser {
     name: user.name,
     email: user.email,
     role: role in roleLabels ? role : 'mechanic',
+    bench: user.bench || null,
     status,
     lastLogin: lastLoginLabel,
     initials: initialsFor(user.name),
@@ -94,6 +103,7 @@ const emptyInput: UserInput = {
   name: '',
   email: '',
   role: 'mechanic',
+  bench: '',
   password: '',
   confirmPassword: '',
 };
@@ -169,6 +179,7 @@ export function UsersView() {
       name: input.name,
       email: input.email,
       role: input.role,
+      bench: input.role === 'mechanic' ? input.bench : null,
       ...(input.password ? { password: input.password } : {}),
     };
 
@@ -305,7 +316,7 @@ export function UsersView() {
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <span className="sr-only">Pesquisar usuários</span>
                 <input
-                  className="rkm-input pl-9"
+                  className="rkm-input users-search-input"
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -383,7 +394,9 @@ export function UsersView() {
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className={`rounded-full border px-2.5 py-1 text-xs ${roleClasses[user.role]}`}>{roleLabels[user.role]}</span>
+                        <span className={`rounded-full border px-2.5 py-1 text-xs ${roleClasses[user.role]}`}>
+                          {user.role === 'mechanic' ? mechanicAliases[user.bench || ''] || roleLabels.mechanic : roleLabels[user.role]}
+                        </span>
                       </td>
                       <td className="px-5 py-4">
                         <span className="inline-flex items-center gap-2 text-xs text-slate-300">
@@ -603,6 +616,7 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
           name: user.name,
           email: user.email,
           role: user.role,
+          bench: user.bench || '',
           password: '',
           confirmPassword: '',
         }
@@ -620,6 +634,10 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
     event.preventDefault();
     if (!input.name.trim() || !input.email.trim()) {
       setError('Preencha nome e e-mail para continuar.');
+      return;
+    }
+    if (input.role === 'mechanic' && !input.bench) {
+      setError('Selecione uma bancada para o mecânico.');
       return;
     }
     if (!editing && input.password.length < 8) {
@@ -736,7 +754,15 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
               </>
             )}
             <FormField label="Perfil de acesso" required>
-              <select className="rkm-input" value={input.role} onChange={(event) => change('role', event.target.value)}>
+              <select
+                className="rkm-input"
+                value={input.role}
+                onChange={(event) => {
+                  const role = event.target.value;
+                  change('role', role);
+                  if (role !== 'mechanic') change('bench', '');
+                }}
+              >
                 {Object.entries(roleLabels).map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -744,6 +770,16 @@ function UserForm({ user, onCancel, onSave }: { user?: ManagedUser; onCancel: ()
                 ))}
               </select>
             </FormField>
+            {input.role === 'mechanic' && (
+              <FormField label="Bancada" required>
+                <select className="rkm-input" value={input.bench} onChange={(event) => change('bench', event.target.value)}>
+                  <option value="">Selecione uma bancada</option>
+                  <option value="Bancada 01">Bancada 01</option>
+                  <option value="Bancada 02">Bancada 02</option>
+                  <option value="Bancada 03">Bancada 03</option>
+                </select>
+              </FormField>
+            )}
           </div>
           <div className="border-t border-rkmborder px-5 py-4 text-xs text-slate-500">
             O usuário receberá as instruções de acesso no e-mail informado.

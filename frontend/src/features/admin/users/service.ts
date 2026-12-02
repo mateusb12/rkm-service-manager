@@ -5,6 +5,7 @@ export type ApiUser = {
   name: string;
   email: string;
   role: string;
+  bench: string | null;
   roleLabel: string;
   active: boolean;
   createdAt: number;
@@ -15,6 +16,7 @@ export type UserInput = {
   name: string;
   email: string;
   role: string;
+  bench: string | null;
   password?: string;
 };
 

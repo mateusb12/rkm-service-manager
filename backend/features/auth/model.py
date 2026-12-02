@@ -47,6 +47,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
     role: Mapped[str] = mapped_column(String, nullable=False)
+    bench: Mapped[str | None] = mapped_column(String, nullable=True)
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -80,6 +81,7 @@ def serialize_user(user: User) -> dict[str, Any] | None:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "bench": user.bench,
         "roleLabel": ROLE_LABELS[user.role],
         "permissions": permissions,
         "capabilities": capabilities,
@@ -92,6 +94,7 @@ def summarize_user(user: User) -> dict[str, Any]:
         "email": user.email,
         "name": user.name,
         "role": user.role,
+        "bench": user.bench,
         "roleLabel": ADMIN_ROLE_LABELS.get(user.role, ""),
         "active": user.active,
         "createdAt": user.created_at,

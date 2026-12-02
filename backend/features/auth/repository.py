@@ -14,7 +14,7 @@ from typing import Any
 import jwt
 from argon2.low_level import Type, hash_secret_raw
 from flask import current_app
-from sqlalchemy import create_engine, delete, event, select, update
+from sqlalchemy import create_engine, delete, event, inspect, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -101,7 +101,11 @@ class AuthDatabase:
         return factories[url]()
 
     def create_schema(self) -> None:
-        Base.metadata.create_all(self.engine())
+        engine = self.engine()
+        Base.metadata.create_all(engine)
+        if "bench" not in {column["name"] for column in inspect(engine).get_columns("users")}:
+            with engine.begin() as connection:
+                connection.execute(text("ALTER TABLE users ADD COLUMN bench VARCHAR"))
 
     def seed_users(self) -> None:
         database = self.session()

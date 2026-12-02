@@ -14,9 +14,8 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   });
 
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-
-    throw new Error(payload?.error || 'invalid_credentials');
+    if (response.status === 401) throw new Error('invalid_credentials');
+    throw new Error('login_request_failed');
   }
 
   const payload = (await response.json()) as AuthTokenResponse;

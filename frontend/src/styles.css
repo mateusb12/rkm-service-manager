@@ -151,6 +151,9 @@ body {
     border 0.15s,
     background 0.15s;
 }
+.users-search-input {
+  padding-left: 2.25rem;
+}
 .rkm-input:disabled {
   background: #1e293b;
   border-color: #475569;

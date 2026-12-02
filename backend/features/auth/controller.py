@@ -204,6 +204,7 @@ def active_users():
             return jsonify({"error": "authentication_required"}), 401
         users = list_active_user_records(database)
         return jsonify([{"id": item.id, "email": item.email, "name": item.name, "role": item.role,
+                         "bench": item.bench,
                          "roleLabel": ROLE_LABELS.get(item.role, "")} for item in users])
     finally:
         database.close()
@@ -243,7 +244,7 @@ def create_user():
         if user_exists_with_email(database, input_data.email):
             return jsonify({"error": "email_already_exists"}), 409
         user = User(id="u-" + secrets.token_hex(12), email=input_data.email, name=input_data.name,
-                    role=input_data.role, password_hash=password_hash(input_data.password),
+                    role=input_data.role, bench=input_data.bench, password_hash=password_hash(input_data.password),
                     active=True, created_at=now())
         create_user_record(database, user)
         database.commit()
@@ -276,6 +277,12 @@ def update_user(user_id: str):
         if not user:
             return jsonify({"error": "user_not_found"}), 404
         changes = dict(input_data.changes)
+        target_role = changes.get("role", user.role)
+        target_bench = changes.get("bench", user.bench)
+        if target_role == "mechanic" and not target_bench:
+            return jsonify({"error": "validation_failed", "fields": {"bench": "Selecione uma bancada para o mecânico."}}), 400
+        if target_role != "mechanic" and "role" in changes:
+            changes["bench"] = None
         if "password_hash" in changes:
             changes["password_hash"] = password_hash(changes["password_hash"])
         if "email" in changes and user_exists_with_email(database, changes["email"], excluding_id=user_id):

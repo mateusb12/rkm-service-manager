@@ -64,8 +64,12 @@ export function LoginPage() {
     try {
       await login(email, password);
       navigate('/', { replace: true });
-    } catch {
-      setError('E-mail ou senha inválidos.');
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error && loginError.message === 'invalid_credentials'
+          ? 'E-mail ou senha inválidos.'
+          : 'Não foi possível entrar porque o servidor apresentou um erro. Tente novamente em instantes.',
+      );
     } finally {
       setSubmitting(false);
     }

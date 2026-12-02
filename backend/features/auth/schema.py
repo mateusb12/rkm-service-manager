@@ -62,12 +62,13 @@ class CreateUserSchema:
     name: str
     email: str
     role: str
+    bench: str | None
     password: str
 
     @classmethod
     def from_payload(cls, payload: Any) -> "CreateUserSchema":
         data = _ensure_object(payload)
-        _reject_unknown(data, {"name", "email", "role", "password"})
+        _reject_unknown(data, {"name", "email", "role", "bench", "password"})
         fields = {}
         name = str(data.get("name", "")).strip()
         if not name:
@@ -82,26 +83,29 @@ class CreateUserSchema:
         except SchemaError as error:
             fields.update(error.fields)
             role = ""
+        bench = _bench(data.get("bench"), fields)
+        if role == "mechanic" and bench is None:
+            fields["bench"] = "Selecione uma bancada para o mecânico."
         password = str(data.get("password", ""))
         if len(password) < 8:
             fields["password"] = "A senha deve ter pelo menos 8 caracteres."
         if fields:
             raise SchemaError("validation_failed", fields)
-        return cls(name=name, email=email, role=role, password=password)
+        return cls(name=name, email=email, role=role, bench=bench, password=password)
 
 
 @dataclass(frozen=True)
 class UpdateUserSchema:
-    changes: dict[str, str]
+    changes: dict[str, Any]
 
     @classmethod
     def from_payload(cls, payload: Any) -> "UpdateUserSchema":
         data = _ensure_object(payload)
-        _reject_unknown(data, {"name", "email", "role", "password"})
+        _reject_unknown(data, {"name", "email", "role", "bench", "password"})
         if not data:
             raise SchemaError("validation_failed", {"user": "Informe ao menos um campo para atualizar."})
         fields = {}
-        changes: dict[str, str] = {}
+        changes: dict[str, Any] = {}
         if "name" in data:
             changes["name"] = str(data["name"]).strip()
             if not changes["name"]:
@@ -116,6 +120,10 @@ class UpdateUserSchema:
                 changes["role"] = _role(data["role"])
             except SchemaError as error:
                 fields.update(error.fields)
+        if "bench" in data:
+            bench = _bench(data["bench"], fields)
+            if bench is not None or data["bench"] is None:
+                changes["bench"] = bench
         if "password" in data:
             password = str(data["password"])
             if len(password) < 8:
@@ -125,4 +133,16 @@ class UpdateUserSchema:
         if fields:
             raise SchemaError("validation_failed", fields)
         return cls(changes=changes)
+
+
+def _bench(value: Any, fields: dict[str, str]) -> str | None:
+    if value is None:
+        return None
+    bench = str(value).strip()
+    if not bench:
+        return None
+    if len(bench) > 80:
+        fields["bench"] = "A bancada deve ter no máximo 80 caracteres."
+        return None
+    return bench
 
