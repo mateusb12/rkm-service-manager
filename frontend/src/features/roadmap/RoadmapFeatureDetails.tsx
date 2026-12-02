@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
+import { Tooltip } from '../../Tooltip';
 import type { FeatureMetricDraft } from './dev-feature-metrics-service';
 import type { RoadmapFeature } from './roadmap-model';
 
@@ -22,8 +23,9 @@ const V1_FEATURE_EXAMPLES: Record<string, string> = {
     'Na aba "Diagnóstico", o usuário visualiza as condições e medições registradas, indica "Recuperar haste" e "Substituir vedação", acrescenta uma conclusão e salva o diagnóstico na OS.',
 };
 
-function RoadmapBranchSnippet({ branch }: { branch: string }) {
+function RoadmapBranchSnippet({ item }: { item: RoadmapFeature }) {
   const [copied, setCopied] = useState(false);
+  const pendingCriteria = item.acceptance.split('\n').filter((_, index) => !item.completedAcceptanceCriteria.includes(index));
 
   const copyBranch = async () => {
     try {
@@ -36,18 +38,32 @@ function RoadmapBranchSnippet({ branch }: { branch: string }) {
   };
 
   return (
-    <div className="inline-flex max-w-full items-center gap-3 rounded-md border border-sky-400/20 bg-slate-950/30 px-3 py-2">
-      <code className="min-w-0 overflow-x-auto text-xs text-blue-300">{branch}</code>
-      <button
-        type="button"
-        onClick={copyBranch}
-        className="shrink-0 rounded-md border border-sky-400/25 p-1.5 text-sky-300 transition hover:bg-sky-400/10 hover:text-sky-200"
-        aria-label={copied ? 'Branch copiada' : 'Copiar branch'}
-        title={copied ? 'Branch copiada' : 'Copiar branch'}
-      >
-        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      </button>
-    </div>
+    <Tooltip
+      content={
+        pendingCriteria.length ? (
+          <ul className="list-disc space-y-1 pl-4">
+            {pendingCriteria.map((criterion) => (
+              <li key={criterion}>{criterion}</li>
+            ))}
+          </ul>
+        ) : (
+          'Todos os critérios concluídos.'
+        )
+      }
+    >
+      <div className="inline-flex max-w-full items-center gap-3 rounded-md border border-sky-400/20 bg-slate-950/30 px-3 py-2">
+        <code className="min-w-0 overflow-x-auto text-xs text-blue-300">{item.branch}</code>
+        <button
+          type="button"
+          onClick={copyBranch}
+          className="shrink-0 rounded-md border border-sky-400/25 p-1.5 text-sky-300 transition hover:bg-sky-400/10 hover:text-sky-200"
+          aria-label={copied ? 'Branch copiada' : 'Copiar branch'}
+          title={copied ? 'Branch copiada' : 'Copiar branch'}
+        >
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        </button>
+      </div>
+    </Tooltip>
   );
 }
 
@@ -61,7 +77,7 @@ type RoadmapFeatureDetailsProps = {
 export function RoadmapFeatureDetails({ item, localDevelopmentEnabled, completed, onLiveMetricChange }: RoadmapFeatureDetailsProps) {
   return (
     <div className="space-y-3 border-t border-rkmborder p-3">
-      {localDevelopmentEnabled && <RoadmapBranchSnippet branch={item.branch} />}
+      {localDevelopmentEnabled && <RoadmapBranchSnippet item={item} />}
 
       <div className="space-y-4">
         {FEATURE_IMAGES[item.id] && (

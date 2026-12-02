@@ -392,16 +392,22 @@ export const ROADMAP: RoadmapVersion[] = [
     : []),
 ];
 
+const BRANCH_TOOLTIP_FEATURE_IDS: Record<string, string> = {
+  'features/pcp/fila': 'oficina/diagnostico-minimo',
+};
+
 export function getIncompleteAcceptanceCriteriaForBranch(branch: string): string[] {
-  return ROADMAP.flatMap((version) =>
-    version.areas.flatMap((area) =>
-      area.features
-        .filter((item) => item.branch === branch)
-        .flatMap((item) =>
-          item.acceptance.split('\n').flatMap((criterion, index) => (item.completedAcceptanceCriteria.includes(index) ? [] : [criterion])),
-        ),
-    ),
-  );
+  const candidates = ROADMAP.flatMap((version) => version.areas.flatMap((area) => area.features.filter((item) => item.branch === branch)));
+  const preferredFeatureId = BRANCH_TOOLTIP_FEATURE_IDS[branch];
+  const feature = preferredFeatureId
+    ? candidates.find((item) => item.id === preferredFeatureId)
+    : candidates.length === 1
+      ? candidates[0]
+      : undefined;
+
+  if (!feature) return [];
+
+  return feature.acceptance.split('\n').filter((_, index) => !feature.completedAcceptanceCriteria.includes(index));
 }
 
 export function getAreaProjections(roadmap: RoadmapVersion[]): RoadmapAreaProjection[] {
