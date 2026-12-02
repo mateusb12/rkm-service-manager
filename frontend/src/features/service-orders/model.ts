@@ -96,10 +96,7 @@ export const formatDisassemblySolution = (item) =>
         .join('; ')
     : item.solution || '';
 
-export const getDisassemblyAssessmentLines = (item) => [
-  `Diagnóstico: ${item.diagnosis || '—'}`,
-  `Solução: ${formatDisassemblySolution(item) || '—'}`,
-];
+export const getDisassemblySolutionLines = (item) => [`Solução: ${formatDisassemblySolution(item) || '—'}`];
 
 export const getServiceOrderBudgetLines = (item) => {
   const emptyLine = {

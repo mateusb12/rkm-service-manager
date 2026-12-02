@@ -5,7 +5,7 @@ import { listPriceCatalogItems } from '../../commercial/price-catalog/service';
 import { PRICE_CATALOG_UNITS } from '../../commercial/price-catalog/model';
 import { formatPriceCents, formatPriceInput, parsePriceInput } from '../../../utils/currency';
 import { ServiceOrderBudgetReport } from '../ServiceOrderBudgetReport';
-import { getDisassemblyAssessmentLines, getServiceOrderBudgetLines } from '../model';
+import { getDisassemblySolutionLines, getServiceOrderBudgetLines } from '../model';
 import { ServiceEntrySection } from './common';
 
 export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, saving = false, readOnly = false, onStockReceivedChange }) => {
@@ -84,7 +84,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
               <thead>
                 <tr>
                   <th scope="col">Componente</th>
-                  <th scope="col">Diagnóstico / solução</th>
+                  <th scope="col">Solução</th>
                   <th scope="col">Item</th>
                   <th scope="col">Quantidade</th>
                   <th scope="col">Valor unitário</th>
@@ -109,7 +109,7 @@ export const ServiceOrderBudgetStep = ({ form, set, highlightMissingStock, savin
                           </td>
                           <td rowSpan={lines.length}>
                             <div className="service-entry-budget-notes">
-                              {getDisassemblyAssessmentLines(item).map((note, noteIndex) => (
+                              {getDisassemblySolutionLines(item).map((note, noteIndex) => (
                                 <div key={`${item.component}-note-${noteIndex}`}>{note}</div>
                               ))}
                             </div>
