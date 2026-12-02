@@ -2,13 +2,7 @@
 import React, { useState } from 'react';
 
 import { Tooltip } from '../../Tooltip';
-import {
-  freezeFeatureMetric,
-  getLiveFeatureMetric,
-  listPersistedFeatureMetrics,
-  unlockFeatureMetric,
-  type FeatureMetricDraft,
-} from './dev-feature-metrics-service';
+import { getLiveFeatureMetric, listPersistedFeatureMetrics, type FeatureMetricDraft } from './dev-feature-metrics-service';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
 import { formatRoadmapDate } from '../../shared/utils/date';
 import { getRoadmapVersionTimebox } from '../time/roadmap-time';
@@ -104,11 +98,7 @@ export function RoadmapView() {
   const [versionId, setVersionId] = useState('V0');
   const [areaId, setAreaId] = useState('pcp');
   const [featureId, setFeatureId] = useState('');
-  const [completedFeatures, setCompletedFeatures] = useState<Record<string, boolean>>({});
   const [featureDurations, setFeatureDurations] = useState<Record<string, number>>({});
-  const [taskStatusLoaded, setTaskStatusLoaded] = useState(false);
-  const [taskStatusPending, setTaskStatusPending] = useState<Record<string, boolean>>({});
-  const [taskStatusError, setTaskStatusError] = useState('');
   const [featureMetricDrafts, setFeatureMetricDrafts] = useState<Record<string, FeatureMetricDraft>>({});
   const visibleRoadmap = React.useMemo(
     () => (localDevelopmentEnabled ? ROADMAP : ROADMAP.filter((entry) => entry.id !== 'V4')),
@@ -118,10 +108,7 @@ export function RoadmapView() {
   const areaProjections = React.useMemo(() => getAreaProjections(visibleRoadmap), [visibleRoadmap]);
 
   React.useEffect(() => {
-    if (!localDevelopmentEnabled) {
-      setTaskStatusLoaded(true);
-      return;
-    }
+    if (!localDevelopmentEnabled) return;
 
     let cancelled = false;
 
@@ -129,21 +116,16 @@ export function RoadmapView() {
       .then((metrics) => {
         if (cancelled) return;
 
-        const persistedCompleted = Object.fromEntries(metrics.filter((metric) => metric.locked).map((metric) => [metric.featureId, true]));
         const persistedDurations = Object.fromEntries(
           metrics.map((metric) => [metric.featureId, Math.round((metric.wakatimeSeconds + metric.chatGptSeconds + metric.localSeconds) / 60)]),
         );
 
-        setCompletedFeatures(persistedCompleted);
         setFeatureDurations(persistedDurations);
-        setTaskStatusLoaded(true);
       })
       .catch((error) => {
         if (cancelled) return;
 
-        console.error('Erro ao carregar status DEV:', error);
-
-        setTaskStatusError(error instanceof Error ? error.message : 'Não foi possível carregar o status das features.');
+        console.error('Erro ao carregar métricas DEV:', error);
       });
 
     return () => {
@@ -155,11 +137,7 @@ export function RoadmapView() {
     if (!localDevelopmentEnabled) return;
 
     const completedItems = visibleRoadmap.flatMap((entry) =>
-      entry.areas.flatMap((area) =>
-        area.features.filter(
-          (feature) => feature.state === 'Concluída' || feature.state === 'Em andamento' || Boolean(completedFeatures[feature.id]),
-        ),
-      ),
+      entry.areas.flatMap((area) => area.features.filter((feature) => feature.state === 'Concluída' || feature.state === 'Em andamento')),
     );
     const controller = new AbortController();
 
@@ -175,7 +153,7 @@ export function RoadmapView() {
     );
 
     return () => controller.abort();
-  }, [completedFeatures, localDevelopmentEnabled, visibleRoadmap]);
+  }, [localDevelopmentEnabled, visibleRoadmap]);
 
   const version = visibleRoadmap.find((v) => v.id === versionId) || visibleRoadmap[0];
   const v0TotalDurationMinutes = React.useMemo(() => {
@@ -203,7 +181,7 @@ export function RoadmapView() {
 
     version.areas.forEach((area) => {
       area.features.forEach((feature) => {
-        const isDelivered = feature.state === 'Concluída' || Boolean(completedFeatures[feature.id]);
+        const isDelivered = feature.state === 'Concluída';
 
         if (isDelivered) delivered.push(feature.title);
         else if (feature.state === 'Em andamento') inProgress.push(feature.title);
@@ -228,7 +206,7 @@ export function RoadmapView() {
         ),
       ),
     };
-  }, [completedFeatures, roadmapTimebox, version]);
+  }, [roadmapTimebox, version]);
   const progressTooltipContent = (
     <div className="space-y-2">
       <strong className="block text-orange-200">Progresso realizado: {versionProgress.actualPercentage}%</strong>
@@ -293,68 +271,13 @@ export function RoadmapView() {
     });
   }, []);
 
-  const toggleTaskDone = async (item: RoadmapFeature) => {
-    if (!localDevelopmentEnabled || !taskStatusLoaded || taskStatusPending[item.id]) {
-      return;
-    }
-
-    setTaskStatusError('');
-
-    setTaskStatusPending((previous) => ({
-      ...previous,
-      [item.id]: true,
-    }));
-
-    try {
-      if (completedFeatures[item.id]) {
-        await unlockFeatureMetric(item.id);
-        setFeatureDurations((previous) => {
-          const next = { ...previous };
-          delete next[item.id];
-          return next;
-        });
-      } else {
-        const metric = featureMetricDrafts[item.id];
-
-        if (!metric) {
-          throw new Error('Aguarde as métricas atuais carregarem antes de concluir a feature.');
-        }
-
-        const frozenMetric = await freezeFeatureMetric(metric);
-        setFeatureDurations((previous) => ({
-          ...previous,
-          [item.id]: Math.round((frozenMetric.wakatimeSeconds + frozenMetric.chatGptSeconds + frozenMetric.localSeconds) / 60),
-        }));
-      }
-
-      setCompletedFeatures((previous) => {
-        const next = { ...previous };
-
-        if (next[item.id]) {
-          delete next[item.id];
-        } else {
-          next[item.id] = true;
-        }
-
-        return next;
-      });
-    } catch (error) {
-      setTaskStatusError(error instanceof Error ? error.message : 'Não foi possível alterar o status da feature.');
-    } finally {
-      setTaskStatusPending((previous) => ({
-        ...previous,
-        [item.id]: false,
-      }));
-    }
-  };
-
   const renderFeatureCard = (item: RoadmapFeature) => (
     <RoadmapFeatureCard
       key={item.id}
       item={item}
       expanded={featureId === item.id}
       localDevelopmentEnabled={localDevelopmentEnabled}
-      completed={Boolean(completedFeatures[item.id])}
+      completed={item.state === 'Concluída'}
       completedDurationMinutes={
         featureDurations[item.id] ??
         (featureMetricDrafts[item.id]
@@ -366,11 +289,7 @@ export function RoadmapView() {
             )
           : null)
       }
-      taskStatusLoaded={taskStatusLoaded}
-      taskStatusPending={Boolean(taskStatusPending[item.id])}
-      taskStatusError={taskStatusError}
       onToggle={() => setFeatureId(featureId === item.id ? '' : item.id)}
-      onToggleTaskDone={(feature) => void toggleTaskDone(feature)}
       onLiveMetricChange={handleLiveMetricChange}
     />
   );
@@ -545,9 +464,7 @@ export function RoadmapView() {
                   const milestoneAreas = version.areas.filter((area) =>
                     milestoneFeatures.some((feature) => area.features.some((item) => item.id === feature.id)),
                   );
-                  const milestoneIsDelivered =
-                    milestoneFeatures.length > 0 &&
-                    milestoneFeatures.every((feature) => feature.state === 'Concluída' || Boolean(completedFeatures[feature.id]));
+                  const milestoneIsDelivered = milestoneFeatures.length > 0 && milestoneFeatures.every((feature) => feature.state === 'Concluída');
                   const milestoneIsInProgress = milestoneFeatures.some((feature) => feature.state === 'Em andamento');
                   const milestoneHeadingClass = milestoneIsDelivered
                     ? 'text-emerald-300'
@@ -733,7 +650,7 @@ export function RoadmapView() {
                           />
                         )}
                         {area.features.map((feature, index) => {
-                          const done = feature.state === 'Concluída' || Boolean(completedFeatures[feature.id]);
+                          const done = feature.state === 'Concluída';
                           const inProgress = localDevelopmentEnabled && !done && feature.state === 'Em andamento';
 
                           return (

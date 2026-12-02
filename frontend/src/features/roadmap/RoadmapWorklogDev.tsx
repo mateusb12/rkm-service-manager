@@ -59,6 +59,11 @@ const WORKLOG: Record<string, WorkEntry[]> = {
     {
       category: 'Produto',
       description:
+        'Tornar “Recebido por” opcional na identificação da OS, removendo o indicador de obrigatoriedade e a validação que bloqueava salvar ou avançar quando o campo estivesse vazio.',
+    },
+    {
+      category: 'Produto',
+      description:
         'Implementação do fluxo de recebimento e abertura da OS, com seleção do cliente por CNPJ, razão social ou nome fantasia, geração automática do número da OS e registro do equipamento ou material recebido.',
     },
     {

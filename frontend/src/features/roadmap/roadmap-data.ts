@@ -4,17 +4,22 @@ const feature = (
   id: string,
   title: string,
   acceptance: string,
-  state: RoadmapFeatureState = 'Planejada',
+  state: Exclude<RoadmapFeatureState, 'Concluída'> | undefined = 'Planejada',
   completedAcceptanceCriteria: number[] = [],
   branch = `features/${id}`,
-): RoadmapFeature => ({
-  id,
-  title,
-  acceptance,
-  state,
-  completedAcceptanceCriteria,
-  branch,
-});
+): RoadmapFeature => {
+  const criteria = acceptance.split('\n');
+  const allCriteriaCompleted = criteria.length > 0 && criteria.every((_, index) => completedAcceptanceCriteria.includes(index));
+
+  return {
+    id,
+    title,
+    acceptance,
+    state: allCriteriaCompleted ? 'Concluída' : (state ?? 'Planejada'),
+    completedAcceptanceCriteria,
+    branch,
+  };
+};
 
 // RKM_V4_DEV_ONLY_CONSTRUCTION
 const LOCAL_ONLY_ROADMAP_V4: RoadmapVersion | null = import.meta.env.DEV
@@ -87,7 +92,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'pcp/clientes',
             'Cadastro e busca de clientes',
             'O PCP consegue cadastrar e consultar clientes.\nDurante a abertura da OS, consegue localizar um cliente por CNPJ, razão social ou nome fantasia.',
-            'Concluída',
+            undefined,
             [0, 1],
           ),
           feature(
@@ -95,7 +100,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'Entrada e abertura da OS',
             'O PCP consegue abrir uma OS com o cliente selecionado e registrar o equipamento ou material recebido com os dados disponíveis na chegada.\nO sistema gera automaticamente um número único e aleatório para a OS, sem exigir preenchimento manual.\nA nota fiscal pode ser informada, marcada como N/A ou complementada posteriormente.\nO campo “Recebido por” é opcional e não impede salvar ou avançar a OS quando estiver vazio.',
             'Em andamento',
-            [0, 1, 2],
+            [0, 1, 2, 3],
           ),
           feature(
             'pcp/fila',
@@ -128,14 +133,14 @@ export const ROADMAP: RoadmapVersion[] = [
             'oficina/peritagem-cilindro',
             'Registro dos componentes do cilindro',
             'O mecânico consegue abrir cada componente da lista de peritagem do cilindro e registrar manualmente sua condição e observações.\nO progresso pode ser salvo sem exigir regras automáticas, diagnóstico estruturado ou suporte imediato a outros equipamentos.',
-            'Concluída',
+            undefined,
             [0, 1],
           ),
           feature(
             'oficina/execucao-minima',
             'Andamento do serviço',
             'O stepper e as telas usam “Execução” no lugar de “Reparo”.\nA oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.\nO Admin consegue reiniciar a etapa 5 de execução.',
-            'Planejada',
+            undefined,
             [],
             'features/pcp/fila',
           ),
@@ -181,7 +186,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'arquivos/upload',
             'Upload de arquivos',
             'O usuário autenticado consegue enviar um arquivo para o armazenamento do sistema e consultar os metadados do upload.\nO registro informa o nome original, tipo, tamanho, chave de armazenamento, usuário responsável e data do upload.\nNesta versão, o arquivo não precisa estar vinculado a uma OS ou outra entidade do domínio.',
-            'Concluída',
+            undefined,
             [0, 1, 2],
           ),
         ],
@@ -195,7 +200,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'comercial/tabela-precos',
             'Tabela de preços',
             'Os usuários autorizados conseguem cadastrar, consultar, editar e excluir materiais e serviços com seus respectivos valores e unidades (ex.: pintura a R$ 100,00/h).',
-            'Concluída',
+            'Planejada',
             [0],
           ),
         ],

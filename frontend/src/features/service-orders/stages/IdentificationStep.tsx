@@ -114,7 +114,7 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
             </div>
           </LockableField>
         </Field>
-        <Field label="Recebido por" required>
+        <Field label="Recebido por">
           <LockableField locked={locked} onUnlock={onUnlock} className="lockable-field-icon-left">
             <SearchableSelector
               value={form.receivedBy}

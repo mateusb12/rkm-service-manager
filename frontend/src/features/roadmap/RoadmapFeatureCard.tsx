@@ -9,11 +9,7 @@ type RoadmapFeatureCardProps = {
   localDevelopmentEnabled: boolean;
   completed: boolean;
   completedDurationMinutes: number | null;
-  taskStatusLoaded: boolean;
-  taskStatusPending: boolean;
-  taskStatusError: string;
   onToggle: () => void;
-  onToggleTaskDone: (item: RoadmapFeature) => void;
   onLiveMetricChange: (id: string, metric: FeatureMetricDraft | null) => void;
 };
 
@@ -23,11 +19,7 @@ export function RoadmapFeatureCard({
   localDevelopmentEnabled,
   completed,
   completedDurationMinutes,
-  taskStatusLoaded,
-  taskStatusPending,
-  taskStatusError,
   onToggle,
-  onToggleTaskDone,
   onLiveMetricChange,
 }: RoadmapFeatureCardProps) {
   const displayedState = localDevelopmentEnabled && completed ? 'Concluída' : item.state;
@@ -59,10 +51,6 @@ export function RoadmapFeatureCard({
           item={item}
           localDevelopmentEnabled={localDevelopmentEnabled}
           completed={completed}
-          taskStatusLoaded={taskStatusLoaded}
-          taskStatusPending={taskStatusPending}
-          taskStatusError={taskStatusError}
-          onToggleTaskDone={onToggleTaskDone}
           onLiveMetricChange={onLiveMetricChange}
         />
       )}

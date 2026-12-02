@@ -55,23 +55,10 @@ type RoadmapFeatureDetailsProps = {
   item: RoadmapFeature;
   localDevelopmentEnabled: boolean;
   completed: boolean;
-  taskStatusLoaded: boolean;
-  taskStatusPending: boolean;
-  taskStatusError: string;
-  onToggleTaskDone: (item: RoadmapFeature) => void;
   onLiveMetricChange: (id: string, metric: FeatureMetricDraft | null) => void;
 };
 
-export function RoadmapFeatureDetails({
-  item,
-  localDevelopmentEnabled,
-  completed,
-  taskStatusLoaded,
-  taskStatusPending,
-  taskStatusError,
-  onToggleTaskDone,
-  onLiveMetricChange,
-}: RoadmapFeatureDetailsProps) {
+export function RoadmapFeatureDetails({ item, localDevelopmentEnabled, completed, onLiveMetricChange }: RoadmapFeatureDetailsProps) {
   return (
     <div className="space-y-3 border-t border-rkmborder p-3">
       {localDevelopmentEnabled && <RoadmapBranchSnippet branch={item.branch} />}
@@ -124,27 +111,6 @@ export function RoadmapFeatureDetails({
       )}
 
       {localDevelopmentEnabled && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rkmborder bg-rkmcard2/30 p-3">
-          <span className="text-xs font-medium text-slate-400">STATUS DE DESENVOLVIMENTO</span>
-
-          <button
-            type="button"
-            onClick={() => onToggleTaskDone(item)}
-            disabled={!taskStatusLoaded || taskStatusPending}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-60 ${
-              completed
-                ? 'border-amber-400/40 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20'
-                : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
-            }`}
-          >
-            {!taskStatusLoaded ? 'Carregando...' : taskStatusPending ? 'Salvando...' : completed ? '↶ Reabrir feature' : '✓ Marcar como concluída'}
-          </button>
-        </div>
-      )}
-
-      {localDevelopmentEnabled && taskStatusError && <p className="text-xs text-rose-300">{taskStatusError}</p>}
-
-      {localDevelopmentEnabled && taskStatusLoaded && (
         <React.Suspense fallback={null}>
           <RoadmapMetricsDev featureId={item.id} defaultBranch={item.branch} completed={completed} onLiveMetricChange={onLiveMetricChange} />
         </React.Suspense>
