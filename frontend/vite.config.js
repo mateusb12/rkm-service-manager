@@ -72,7 +72,12 @@ export default defineConfig({
     {
       name: 'rkm-current-git-branch',
       configureServer(server) {
-        server.middlewares.use('/__rkm/git-branch', (_request, response) => {
+        server.middlewares.use((request, response, next) => {
+          if (request.url?.split('?')[0] !== '/__rkm/git-branch') {
+            next();
+            return;
+          }
+
           response.setHeader('Content-Type', 'application/json');
           response.setHeader('Cache-Control', 'no-store');
           response.end(JSON.stringify({ branch: gitBranch() }));
