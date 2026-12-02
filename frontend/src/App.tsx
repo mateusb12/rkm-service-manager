@@ -21,6 +21,7 @@ const App = () => {
   const [priceCatalogPage, setPriceCatalogPage] = useState<PriceCatalogPage>({ mode: 'list' });
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('rkm-theme') === 'dark');
   const [topBarVisible, setTopBarVisible] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const topBarTimeout = useRef(null);
 
   useEffect(() => {
@@ -36,7 +37,10 @@ const App = () => {
     [],
   );
 
-  useEffect(() => setView(viewFromPath(location.pathname)), [location.pathname]);
+  useEffect(() => {
+    setView(viewFromPath(location.pathname));
+    setMobileSidebarOpen(false);
+  }, [location.pathname]);
 
   const hideTopBar = () => {
     setTopBarVisible(false);
@@ -96,6 +100,8 @@ const App = () => {
     React.createElement(CleanSidebar, {
       view,
       setView: handleSetView,
+      mobileOpen: mobileSidebarOpen,
+      onClose: () => setMobileSidebarOpen(false),
       authenticatedUser: user,
       activeRole: user?.role,
       onLogout: logout,
@@ -108,6 +114,7 @@ const App = () => {
           view,
           darkMode,
           onToggleDarkMode: () => setDarkMode((value) => !value),
+          onToggleSidebar: () => setMobileSidebarOpen((open) => !open),
           onHide: hideTopBar,
           onOpenRoadmap: () => handleSetView('roadmap'),
           subpageTitle:

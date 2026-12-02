@@ -128,10 +128,10 @@ export const DashboardView = () => {
       </div>
 
       <div className="rkm-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-rkmborder flex items-center gap-2 flex-wrap">
+        <div className="dashboard-section-header px-5 py-3.5 border-b border-rkmborder flex items-center gap-2 flex-wrap">
           <span className="sec-bullet" />
-          <div className="text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
-          <span className="text-xs text-slate-500">
+          <div className="dashboard-section-title text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
+          <span className="dashboard-section-count text-xs text-slate-500">
             {selectedFilter
               ? `${visibleServices.length} de ${services.length} OS ${selectedFilterLabel}`
               : `${services.length} OS cadastrada${services.length === 1 ? '' : 's'}`}
@@ -147,7 +147,7 @@ export const DashboardView = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full table-fixed text-sm">
+            <table className="dashboard-services-table w-full table-fixed text-sm">
               <thead>
                 <tr className="text-slate-400 text-xs uppercase tracking-wide">
                   {[

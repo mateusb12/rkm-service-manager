@@ -1,7 +1,7 @@
 // @ts-nocheck
 
 import React from 'react';
-import { GitBranch } from 'lucide-react';
+import { GitBranch, Menu } from 'lucide-react';
 
 import { Tooltip } from '../../Tooltip';
 import { SIDEBAR_ITEMS } from './config';
@@ -9,7 +9,7 @@ import { LOCAL_DEVELOPMENT_AVAILABLE, toggleLocalDevelopment, useLocalDevelopmen
 import { useCurrentGitBranch } from '../../shared/useCurrentGitBranch';
 import { getIncompleteAcceptanceCriteriaForBranch } from '../../features/roadmap/roadmap-data';
 
-export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRoadmap, subpageTitle, onSubpageBack }) => {
+export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRoadmap, onToggleSidebar, subpageTitle, onSubpageBack }) => {
   const localDevelopmentEnabled = useLocalDevelopment();
   const currentBranch = useCurrentGitBranch();
   const branchTooltip = [`[${currentBranch}]`, ...getIncompleteAcceptanceCriteriaForBranch(currentBranch).map((criterion) => `- ${criterion}`)].join(
@@ -21,6 +21,17 @@ export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRo
   return React.createElement(
     'header',
     { className: 'topbar px-4 md:px-6 py-3 flex items-center gap-3 sticky top-0 z-20' },
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        onClick: onToggleSidebar,
+        className: 'btn btn-ghost mobile-menu-button',
+        'aria-label': 'Abrir menu de navegação',
+        title: 'Abrir menu de navegação',
+      },
+      React.createElement(Menu, { size: 20, 'aria-hidden': 'true' }),
+    ),
     React.createElement(
       'div',
       { className: 'flex-1 min-w-0 flex items-center gap-3' },
