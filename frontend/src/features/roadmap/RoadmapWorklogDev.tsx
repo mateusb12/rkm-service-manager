@@ -303,6 +303,11 @@ const WORKLOG: Record<string, WorkEntry[]> = {
     {
       category: 'Produto',
       description:
+        'Inclusão do cargo Supervisor de Oficina com permissões e regras operacionais iguais às do Mecânico, sem associação a bancada. Mecânicos passam a exigir uma das três bancadas na criação e edição, com associação persistida no backend e exibição de Mecânico I, II ou III conforme a bancada.',
+    },
+    {
+      category: 'Produto',
+      description:
         'Implementação da autenticação Bearer JWT com claims de usuário, perfil e permissões, refresh token rotativo e proteção de rotas administrativas.',
     },
     {
