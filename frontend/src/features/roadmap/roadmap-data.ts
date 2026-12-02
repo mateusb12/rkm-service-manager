@@ -382,6 +382,18 @@ export const ROADMAP: RoadmapVersion[] = [
     : []),
 ];
 
+export function getIncompleteAcceptanceCriteriaForBranch(branch: string): string[] {
+  return ROADMAP.flatMap((version) =>
+    version.areas.flatMap((area) =>
+      area.features
+        .filter((item) => item.branch === branch)
+        .flatMap((item) =>
+          item.acceptance.split('\n').flatMap((criterion, index) => (item.completedAcceptanceCriteria.includes(index) ? [] : [criterion])),
+        ),
+    ),
+  );
+}
+
 export function getAreaProjections(roadmap: RoadmapVersion[]): RoadmapAreaProjection[] {
   const projections = new Map<string, RoadmapAreaProjection>();
 
