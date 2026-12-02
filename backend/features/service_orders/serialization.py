@@ -93,7 +93,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
         payload,
         (
             "diagnosis", "measurements", "repairRecommendation", "approvalRequired",
-            "approvalStatus", "materialStatus", "approvalReference", "disassemblyChecklist",
+            "approvalStatus", "approvalDecisionAt", "materialStatus", "approvalReference", "disassemblyChecklist",
         ),
         "diagnosis",
     ),

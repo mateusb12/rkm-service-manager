@@ -273,6 +273,8 @@ export const ServiceOrderView = ({ user }) => {
               confirmed_evaluation_locked: 'Conflito: esta avaliação já foi confirmada e está travada. Reabra a OS.',
               disassembly_preparation_incomplete: 'Informe responsável, dimensões válidas e componentes antes de começar.',
               diagnosis_and_solution_required: 'Informe o diagnóstico e a solução de cada item não conforme antes de avançar.',
+              customer_approval_required: 'Registre a aprovação do cliente antes de avançar para a próxima etapa.',
+              approval_transition_requires_action: 'A decisão do cliente deve ser registrada pelos botões de aprovação.',
               evaluation_before_start: 'Comece a desmontagem antes de avaliar componentes.',
               disassembly_incomplete: 'Confirme todos os componentes antes de avançar.',
               disassembly_preparation_locked: 'Conflito: responsável ou dimensões foram alterados após o início. Reabra a OS.',
@@ -404,6 +406,10 @@ export const ServiceOrderView = ({ user }) => {
     if (step === budgetStepIndex) setHighlightMissingStock(true);
     if (currentStepMissingFields.length) {
       setError(`Para avançar, complete: ${currentStepMissingFields.join(', ')}.`);
+      return;
+    }
+    if (step === budgetStepIndex && form.approvalStatus !== 'Aprovada') {
+      setError('Registre a aprovação do cliente antes de avançar para a próxima etapa.');
       return;
     }
     setError('');
@@ -838,6 +844,9 @@ export const ServiceOrderView = ({ user }) => {
                     set('disassemblyChecklist', previousChecklist);
                   }
                 }}
+                onApprovalDecisionChange={(approvalStatus) =>
+                  persistEntry(undefined, step, { approvalAction: approvalStatus === 'Aprovada' ? 'approve' : 'reject' })
+                }
               />
             ) : !canEditCurrentStep ? (
               <ServiceEntrySection

@@ -187,6 +187,7 @@ export const createEmptyServiceEntry = () => ({
   repairRecommendation: '',
   approvalRequired: false,
   approvalStatus: 'Pendente',
+  approvalDecisionAt: '',
   materialStatus: 'A verificar',
   approvalReference: '',
   workPerformed: '',

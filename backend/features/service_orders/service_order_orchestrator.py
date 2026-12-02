@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from .disassembly import apply_disassembly_transition, normalize_disassembly_checklist
 from .policy import can_update_service_order
@@ -41,7 +42,7 @@ MECHANIC_REPAIR_FIELDS = {
 
 COMMERCIAL_BUDGET_FIELDS = {
     "diagnosis", "measurements", "repairRecommendation", "approvalRequired",
-    "approvalStatus", "materialStatus", "approvalReference", "disassemblyChecklist",
+    "approvalAction", "materialStatus", "approvalReference", "disassemblyChecklist",
 }
 COMMERCIAL_BUDGET_LINE_FIELDS = {
     "budgetItem", "budgetItemId", "budgetUnit", "budgetUnitPriceCents",
@@ -52,6 +53,7 @@ SERVER_TIMED_WORK = (
     "disassemblyTimingVersion",
     "repairMechanicAssignedAt",
     "repairTimingVersion",
+    "approvalDecisionAt",
 )
 
 
@@ -148,7 +150,7 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
     }
 
     has_server_owned_work = any(existing.get(field) for field in SERVER_TIMED_WORK)
-    has_transition_action = incoming.get("disassemblyAction") or incoming.get("repairAction")
+    has_transition_action = incoming.get("disassemblyAction") or incoming.get("repairAction") or incoming.get("approvalAction")
     if (has_server_owned_work or has_transition_action) and incoming.get("updatedAt") != existing.get("updatedAt"):
         return ServiceOrderUpdateResult("stale_service_order", current_stage, incoming)
     if not can_update_service_order(user.role, current_stage, target_stage):
@@ -164,6 +166,29 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
         incoming = _merge_commercial_budget_payload(existing, incoming)
     elif user.role == "mechanic":
         incoming = _merge_mechanic_payload(existing, incoming, current_stage)
+
+    approval_action = incoming.pop("approvalAction", None)
+    if (incoming.get("approvalDecisionAt") or None) != (existing.get("approvalDecisionAt") or None):
+        return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
+    approval_status_changed = (incoming.get("approvalStatus") or "Pendente") != (
+        existing.get("approvalStatus") or "Pendente"
+    )
+    if approval_status_changed and not approval_action:
+        return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
+    if approval_action:
+        if current_stage != ServiceOrderStage.ORCAMENTO or user.role not in {"admin", "commercial"}:
+            return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
+        if approval_action not in {"approve", "reject"}:
+            return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
+        incoming["approvalStatus"] = "Aprovada" if approval_action == "approve" else "Recusada"
+        incoming["approvalDecisionAt"] = datetime.now(timezone.utc).isoformat()
+
+    if (
+        current_stage == ServiceOrderStage.ORCAMENTO
+        and SERVICE_ORDER_STAGES.index(requested_stage) > SERVICE_ORDER_STAGES.index(ServiceOrderStage.ORCAMENTO)
+        and incoming.get("approvalStatus", existing.get("approvalStatus")) != "Aprovada"
+    ):
+        return ServiceOrderUpdateResult("customer_approval_required", current_stage, incoming)
 
     error = apply_disassembly_transition(
         existing, incoming, user, current_stage.value, target_stage.value
