@@ -117,7 +117,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'pcp/aprovacao-orcamento',
             'Acompanhamento da aprovação do orçamento',
-            'O PCP registra se o cliente aprovou ou recusou o orçamento.\nA solicitação de peças só pode ser registrada depois da aprovação do cliente; orçamentos recusados não seguem para a fila de peças nem de reparo.',
+            'O PCP registra se o cliente aprovou ou recusou o orçamento.\nA solicitação de peças só pode ser registrada depois da aprovação do cliente; orçamentos recusados não seguem para a fila de peças nem de execução.',
             'Em andamento',
             [0, 1],
           ),
@@ -146,7 +146,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/execucao-minima',
             'Andamento do serviço',
-            'O stepper e as telas usam “Execução” no lugar de “Reparo”.\nA oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.\nO Admin consegue reiniciar a etapa 5 de execução.',
+            'O stepper e as telas identificam a etapa 5 como “Execução”.\nA oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.\nO Admin consegue reiniciar a etapa 5 de execução.',
             undefined,
             [],
             'features/pcp/fila',

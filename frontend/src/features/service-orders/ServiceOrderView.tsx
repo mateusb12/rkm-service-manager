@@ -254,12 +254,12 @@ export const ServiceOrderView = ({ user }) => {
             : changes.disassemblyAction === 'assess'
               ? 'Resultado registrado e travado.'
               : changes.repairAction === 'assign_mechanic'
-                ? 'Mecânico do reparo salvo e travado.'
+                ? 'Mecânico da execução salvo e travado.'
                 : changes.repairAction === 'start'
-                  ? 'Reparo iniciado e horário registrado.'
+                  ? 'Execução iniciada e horário registrado.'
                   : changes.repairAction === 'complete_item'
                     ? persistedEntry.stage === 'entrega'
-                      ? 'Reparo concluído. OS avançada para entrega.'
+                      ? 'Execução concluída. OS avançada para entrega.'
                       : 'Execução do item registrada.'
                     : 'Alterações salvas com sucesso.',
         );
@@ -286,21 +286,21 @@ export const ServiceOrderView = ({ user }) => {
               evaluation_requires_action: 'Conflito: selecione um resultado antes de editar esta avaliação. Reabra a OS.',
               invalid_assessment: 'Conflito: resultado inválido ou avaliação já confirmada. Reabra a OS.',
               disassembly_stage_required: 'Conflito: abra a etapa Desmontagem antes de iniciar.',
-              repair_stage_required: 'Conflito: abra a etapa Reparo antes de alterar a execução.',
+              repair_stage_required: 'Conflito: abra a etapa Execução antes de alterar seus dados.',
               client_required_or_not_found: 'Selecione um cliente válido antes de salvar a OS.',
               invoice_file_not_found: 'O arquivo da nota fiscal não foi encontrado. Anexe-o novamente.',
               validation_failed: 'Algum dado da OS foi rejeitado. Confira os campos e tente novamente.',
               invalid_json: 'Os dados da OS chegaram em um formato inválido. Tente novamente.',
               service_order_stage_restricted: 'Seu cargo não pode criar uma OS nesta etapa.',
               permission_denied: 'Seu cargo não tem permissão para criar uma OS.',
-              repair_mechanic_required: 'Selecione e salve o mecânico responsável pelo reparo antes de iniciar.',
+              repair_mechanic_required: 'Selecione e salve o mecânico responsável pela execução antes de iniciar.',
               repair_transition_requires_action: 'Conflito: os horários e conclusões são registrados pelo servidor. Reabra a OS.',
               repair_mechanic_already_assigned: 'O mecânico responsável já foi salvo e está bloqueado.',
-              repair_mechanic_locked: 'O mecânico responsável pelo reparo está bloqueado após salvar.',
-              repair_budget_locked: 'O orçamento está bloqueado após o início do reparo.',
-              repair_start_locked: 'O início do reparo já foi registrado e não pode ser alterado.',
-              repair_already_started: 'O reparo já foi iniciado.',
-              repair_not_started: 'Inicie o reparo antes de registrar a execução dos itens.',
+              repair_mechanic_locked: 'O mecânico responsável pela execução está bloqueado após salvar.',
+              repair_budget_locked: 'O orçamento está bloqueado após o início da execução.',
+              repair_start_locked: 'O início da execução já foi registrado e não pode ser alterado.',
+              repair_already_started: 'A execução já foi iniciada.',
+              repair_not_started: 'Inicie a execução antes de registrar os itens.',
               invalid_repair_item: 'O item de orçamento informado não existe mais. Reabra a OS para carregar os dados atuais.',
               repair_item_already_completed: 'Este item já foi registrado como concluído.',
               repair_incomplete: 'Conclua todos os itens do orçamento antes de avançar.',

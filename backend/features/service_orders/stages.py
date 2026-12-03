@@ -19,7 +19,7 @@ STAGE_LABELS = {
     ServiceOrderStage.IDENTIFICACAO: "Identificação",
     ServiceOrderStage.DESMONTAGEM: "Desmontagem",
     ServiceOrderStage.ORCAMENTO: "Orçamento",
-    ServiceOrderStage.REPARO: "Reparo",
+    ServiceOrderStage.REPARO: "Execução",
     ServiceOrderStage.ENTREGA: "Entrega",
 }
 
@@ -28,7 +28,7 @@ STAGE_STATUSES = {
     ServiceOrderStage.IDENTIFICACAO: "Em identificação",
     ServiceOrderStage.DESMONTAGEM: "Em desmontagem",
     ServiceOrderStage.ORCAMENTO: "Em orçamento",
-    ServiceOrderStage.REPARO: "Em reparo",
+    ServiceOrderStage.REPARO: "Em execução",
     ServiceOrderStage.ENTREGA: "Em entrega",
 }
 

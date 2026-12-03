@@ -8,7 +8,7 @@ export const StatusTag = ({ status, className = '' }) => {
   if (/(aprovado|liberado|conclu)/.test(s) && !/ressalva/.test(s)) cls = 'tag-emerald';
   else if (/ressalva/.test(s)) cls = 'tag-amber';
   else if (/desmontagem/.test(s)) cls = 'tag-orange';
-  else if (/reparo/.test(s)) cls = 'tag-violet';
+  else if (/execução|reparo/.test(s)) cls = 'tag-violet';
   else if (/(orçamento|orcamento)/.test(s)) cls = 'tag-amber';
   else if (/entrega/.test(s)) cls = 'tag-emerald';
   else if (/identifica/.test(s)) cls = 'tag-blue';

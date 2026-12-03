@@ -10,7 +10,7 @@ export const createDemoServiceEntry = () => {
     arrival: 'Chegada',
     disassembly: 'Desmontagem',
     diagnosis: 'Achados',
-    execution: 'Reparo',
+    execution: 'Execução',
     dispatch: 'Entrega',
   };
 

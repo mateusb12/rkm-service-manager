@@ -92,7 +92,7 @@ export const getMissingServiceEntryFields = (form, stageId) => {
       );
 
     if (!form.repairMechanicAssignedAt) missing.push('mecânico responsável');
-    if (!form.repairTimingVersion) missing.push('início do reparo');
+    if (!form.repairTimingVersion) missing.push('início da execução');
     if (!tasks.length) missing.push('itens definidos no orçamento');
     tasks.filter(({ line }) => !line.repairCompletedAt).forEach(({ component, line }) => missing.push(`${component}: ${line.budgetItem} concluído`));
   }

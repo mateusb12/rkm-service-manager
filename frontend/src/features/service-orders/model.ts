@@ -15,7 +15,7 @@ export const SERVICE_ENTRY_DEFAULT_STAGES = [
   { id: 'identificacao', label: 'Identificação', status: 'Em identificação', canView: true },
   { id: 'desmontagem', label: 'Desmontagem', status: 'Em desmontagem', canView: true },
   { id: 'orcamento', label: 'Orçamento', status: 'Em orçamento', canView: true },
-  { id: 'reparo', label: 'Reparo', status: 'Em reparo', canView: true },
+  { id: 'reparo', label: 'Execução', status: 'Em execução', canView: true },
   { id: 'entrega', label: 'Entrega', status: 'Em entrega', canView: true },
 ];
 

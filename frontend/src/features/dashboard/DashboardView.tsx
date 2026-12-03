@@ -75,8 +75,8 @@ export const DashboardView = () => {
   const selectedFilterLabel = {
     awaitingDisassembly: 'aguardando desmontagem',
     awaitingCustomerApproval: 'aguardando aprovação do cliente',
-    awaitingRepair: 'aguardando reparo',
-    repairItemsCompleted: 'com reparo finalizado',
+    awaitingRepair: 'aguardando execução',
+    repairItemsCompleted: 'com execução finalizada',
   }[selectedFilter];
 
   return (
@@ -108,7 +108,7 @@ export const DashboardView = () => {
           illustrated
         />
         <KPICard
-          label="Aguardando reparo"
+          label="Aguardando execução"
           value={awaitingRepair}
           accent="bg-violet-500/20 text-violet-300"
           icon={<img className="kpi-illustration" src="/assets/reparo.png?v=2" alt="" />}

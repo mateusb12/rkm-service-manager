@@ -69,7 +69,7 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
     if (previousCompletionAt !== null) {
       const elapsedSeconds = Math.max(0, Math.floor((completedAt - previousCompletionAt) / 1000));
       elapsedByTask.set(key, {
-        label: index === 0 ? 'desde o início do reparo' : 'desde o item anterior',
+        label: index === 0 ? 'desde o início da execução' : 'desde o item anterior',
         duration: formatElapsedTime(elapsedSeconds),
       });
     }
@@ -82,11 +82,11 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
   const startRepairReadiness = getReadiness(tasks.length ? [] : ['item definido no orçamento']);
 
   return (
-    <ServiceEntrySection title="Reparo" description="Acompanhe e marque os serviços definidos no orçamento.">
-      <Field label="Mecânico responsável pelo reparo *" className="md:col-span-2">
+    <ServiceEntrySection title="Execução" description="Acompanhe e marque os serviços definidos no orçamento.">
+      <Field label="Mecânico responsável pela execução *" className="md:col-span-2">
         {assigned || legacyAdvanced ? (
           <LockableField locked>
-            <div className="rkm-input zenit-field" aria-label={`Mecânico do reparo: ${form.repairMechanic || 'não registrado'}. Campo bloqueado.`}>
+            <div className="rkm-input zenit-field" aria-label={`Mecânico da execução: ${form.repairMechanic || 'não registrado'}. Campo bloqueado.`}>
               {form.repairMechanic || 'Não registrado'}
             </div>
           </LockableField>
@@ -118,7 +118,7 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
       {assigned && !started && !legacyAdvanced && (
         <div className="md:col-span-3 flex flex-wrap items-center gap-3">
           <ReadinessButton readiness={startRepairReadiness} busy={saving} className="btn btn-primary" onClick={onStartRepair}>
-            {saving ? 'Registrando início...' : 'Iniciar reparo'}
+            {saving ? 'Registrando início...' : 'Iniciar execução'}
           </ReadinessButton>
           <span className="text-xs text-slate-500">O horário de início será registrado pelo servidor.</span>
         </div>
@@ -126,20 +126,20 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
       {started && (
         <div className="md:col-span-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
           <Lock size={14} className="text-slate-400" aria-hidden="true" />
-          Reparo iniciado em {formatOperationalDateTimeBR(form.repairStartedAt)} por {form.repairMechanic}.
+          Execução iniciada em {formatOperationalDateTimeBR(form.repairStartedAt)} por {form.repairMechanic}.
         </div>
       )}
 
       <div className="md:col-span-3 space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-300">Itens do reparo</span>
+            <span className="block text-xs font-semibold uppercase tracking-wide text-slate-300">Itens da execução</span>
             {started ? (
               <p className="mt-1 text-xs text-slate-500">Marque cada item quando o serviço ou material tiver sido aplicado.</p>
             ) : (
               <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
                 <Lock size={12} aria-hidden="true" />
-                Checklist bloqueada até iniciar o reparo.
+                Checklist bloqueada até iniciar a execução.
               </p>
             )}
           </div>
@@ -203,19 +203,19 @@ export const ServiceOrderRepairStep = ({ form, set, stageLocked = false, saving 
           </div>
         ) : (
           <p className="rounded-lg border border-dashed border-rkmborder px-3 py-4 text-sm text-slate-500">
-            Nenhum item de reparo foi definido no orçamento.
+            Nenhum item de execução foi definido no orçamento.
           </p>
         )}
       </div>
 
       {started && (
-        <section className="md:col-span-3 service-entry-repair-timeline" aria-label="Linha do tempo do reparo">
+        <section className="md:col-span-3 service-entry-repair-timeline" aria-label="Linha do tempo da execução">
           <h3 className="text-sm font-semibold text-slate-200">Linha do tempo</h3>
           <ol className="service-entry-repair-timeline-list">
             <li className="service-entry-repair-timeline-event is-start">
               <span className="service-entry-repair-timeline-marker" aria-hidden="true" />
               <div>
-                <strong>Reparo iniciado</strong>
+                <strong>Execução iniciada</strong>
                 <p>
                   {formatOperationalDateTimeBR(form.repairStartedAt)} por {form.repairMechanic}.
                 </p>
