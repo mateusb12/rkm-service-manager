@@ -35,6 +35,7 @@ export const mapServiceEntryToDashboardService = (entry, stages = []) => {
     id: entry.orderNumber || entry.id,
     client: entry.client || 'Cliente não informado',
     equipment: entry.equipment || 'Equipamento não informado',
+    seller: entry.seller || '—',
     tech: entry.serviceResponsible || entry.expertTechnician || entry.disassemblyOperator || 'Não atribuído',
     date: formatDashboardDate(entry.updatedAt || entry.openingDate),
     age: formatDashboardAge(entry.openingDate || entry.createdAt),

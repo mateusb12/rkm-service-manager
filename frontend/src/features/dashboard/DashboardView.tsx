@@ -154,6 +154,7 @@ export const DashboardView = () => {
                     { label: 'OS / Laudo', className: 'dashboard-order-column' },
                     { label: 'Cliente', className: 'dashboard-client-column' },
                     { label: 'Equipamento', className: 'dashboard-equipment-column' },
+                    { label: 'Vendedor', className: 'dashboard-seller-column' },
                     { label: 'Data', className: 'dashboard-date-column' },
                     { label: 'Idade', className: 'dashboard-age-column' },
                     { label: 'Etapa', className: 'dashboard-stage-column' },
@@ -183,6 +184,9 @@ export const DashboardView = () => {
                     <td className="px-5 py-3 text-slate-300">{service.client}</td>
                     <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
                       {service.equipment}
+                    </td>
+                    <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.seller}>
+                      {service.seller}
                     </td>
                     <td className="px-5 py-3 text-slate-400">{service.date}</td>
                     <td className="px-5 py-3 text-slate-400">{service.age}</td>

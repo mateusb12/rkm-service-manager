@@ -348,25 +348,28 @@ select.rkm-input {
   min-width: 112px;
 }
 .dashboard-order-column {
-  width: 17%;
+  width: 16%;
 }
 .dashboard-client-column {
-  width: 19%;
+  width: 16%;
 }
 .dashboard-equipment-column {
-  width: 18%;
+  width: 16%;
+}
+.dashboard-seller-column {
+  width: 13%;
 }
 .dashboard-date-column {
-  width: 11%;
+  width: 10%;
 }
 .dashboard-age-column {
-  width: 7%;
+  width: 6%;
 }
 .dashboard-stage-column {
-  width: 14%;
+  width: 11%;
 }
 .dashboard-status-column {
-  width: 14%;
+  width: 12%;
 }
 .dashboard-equipment-cell {
   overflow: hidden;
@@ -1163,7 +1166,7 @@ label.rkm-check input {
     width: 100%;
   }
   .dashboard-services-table {
-    min-width: 760px;
+    min-width: 880px;
   }
 }
 .operations-header {
