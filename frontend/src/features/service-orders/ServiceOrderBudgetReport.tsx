@@ -70,6 +70,7 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
       <div><dt>Nota fiscal</dt><dd>${show(form.invoiceNumber)}</dd></div>
       <div><dt>Data de entrada</dt><dd>${esc(form.createdAt ? formatLongDateTimeBR(new Date(form.createdAt)) : formatDateLabel(form.openingDate))}</dd></div>
       <div><dt>Cliente</dt><dd>${show(form.client)}</dd></div>
+      <div><dt>Vendedor</dt><dd>${show(form.seller)}</dd></div>
     </dl>
 
     <h2>2. Identificação do item</h2>

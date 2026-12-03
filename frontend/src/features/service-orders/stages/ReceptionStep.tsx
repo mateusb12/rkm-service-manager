@@ -3,6 +3,10 @@ import { LockableField } from '../../../shared/ui/LockableField';
 import { ClientSelector } from '../../pcp/clients';
 import { ServiceEntryPhotoField, ServiceEntrySection, ServiceOrderInvoiceFileField } from './common';
 import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
+import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
+import { listActiveUsers } from '../../auth/security/service';
+
+const listActiveCommercialUsers = async () => (await listActiveUsers()).filter((user) => user.role === 'commercial');
 
 export const ServiceOrderReceptionStep = ({
   form,
@@ -17,17 +21,25 @@ export const ServiceOrderReceptionStep = ({
   canUnlock = false,
 }) => {
   const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, fieldsLocked, canUnlock);
+  const { locked: clientLocked, onUnlock: onClientUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
+  const { locked: orderNumberLocked, onUnlock: onOrderNumberUnlock } = useServiceOrderAdminUnlock(
+    form.id,
+    Boolean(form.id) || fieldsLocked,
+    canUnlock,
+  );
+  const { locked: sellerLocked, onUnlock: onSellerUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
   return (
     <>
       <ServiceEntrySection
+        className="service-entry-reception-section"
         title="Recebimento PCP"
         description="Registre somente o necessário para abrir a OS. A identificação técnica fica para a oficina."
       >
-        <Field label="Cliente" required className="md:col-span-2">
-          <LockableField locked={locked} onUnlock={onUnlock} className="lockable-field-client-selector">
+        <Field label="Cliente" required>
+          <LockableField locked={clientLocked} onUnlock={onClientUnlock} className="lockable-field-client-selector">
             <ClientSelector
               value={form.client}
-              disabled={locked}
+              disabled={clientLocked}
               onSelect={(client) => {
                 set('client', client.nomeFantasia);
                 set('clientId', client.id);
@@ -40,8 +52,28 @@ export const ServiceOrderReceptionStep = ({
           </LockableField>
         </Field>
         <Field label="Nº da OS" required hint={form.id ? 'Identificador fixo após a abertura da OS.' : undefined}>
-          <LockableField locked={Boolean(form.id)}>
-            <TextInput value={form.orderNumber} onChange={(value) => set('orderNumber', value)} placeholder="Ex.: 254186" disabled={!!form.id} />
+          <LockableField locked={orderNumberLocked} onUnlock={onOrderNumberUnlock}>
+            <TextInput
+              value={form.orderNumber}
+              onChange={(value) => set('orderNumber', value)}
+              placeholder="Ex.: 254186"
+              disabled={orderNumberLocked}
+            />
+          </LockableField>
+        </Field>
+        <Field label="Vendedor">
+          <LockableField locked={sellerLocked} onUnlock={onSellerUnlock} className="lockable-field-icon-right-searchable">
+            <SearchableSelector
+              value={form.seller}
+              loadOptions={listActiveCommercialUsers}
+              getOptionKey={(user) => user.id}
+              getOptionLabel={(user) => user.name}
+              getOptionDescription={(user) => `${user.roleLabel} · ${user.email}`}
+              placeholder="Selecione um vendedor"
+              listLabel="Usuários do comercial"
+              onSelect={(user) => set('seller', user.name)}
+              onClear={() => set('seller', '')}
+            />
           </LockableField>
         </Field>
       </ServiceEntrySection>

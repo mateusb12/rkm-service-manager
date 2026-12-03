@@ -25,7 +25,7 @@ import { createDemoServiceEntry } from './demo-fixture';
 import { ServiceOrderStepNavigator } from './ServiceOrderStepNavigator';
 import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
-import { formatDateLabel, formatLongDateBR } from '../../shared/utils/date';
+import { formatLongDateBR } from '../../shared/utils/date';
 import { deleteFile, fetchFile, uploadFile } from '../files/service';
 import { ServiceEntrySection } from './stages/common';
 import { SERVICE_ENTRY_ORDER_TYPE_ICONS } from './stages/constants';
@@ -593,7 +593,7 @@ export const ServiceOrderView = ({ user }) => {
                   <th>Cliente</th>
                   <th>Equipamento</th>
                   <th>Criação</th>
-                  <th>Entrega</th>
+                  <th>Vendedor</th>
                   <th>Status</th>
                   <th>Ações</th>
                 </tr>
@@ -647,17 +647,19 @@ export const ServiceOrderView = ({ user }) => {
                       </td>
 
                       <td className="service-entry-creation-cell">
-                        <span className="tag tag-slate">{entry.createdBy?.name || '—'}</span>
+                        <span className="tag tag-slate">
+                          <span className="text-center">{entry.createdBy?.name || '—'}</span>
+                        </span>
                         <small className="service-entry-creation-date">{formatLongDateBR(entry.createdAt)}</small>
                       </td>
 
-                      <td>{formatDateLabel(entry.expectedDeliveryDate)}</td>
+                      <td>{entry.seller || '—'}</td>
 
                       <td className="service-entry-status-cell">
                         <span className={`tag ${entry.status === 'Bloqueado por segurança' ? 'tag-red' : 'tag-blue'}`}>
                           {entry.status || 'Recebido'}
                         </span>
-                        <small className="service-entry-stage-count">
+                        <small className="service-entry-stage-count text-center">
                           {entryStep + 1}/{stages.length}
                         </small>
                       </td>

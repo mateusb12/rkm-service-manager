@@ -181,6 +181,7 @@ body {
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 10;
 }
 .lockable-field-unlock {
   padding: 0;
@@ -200,6 +201,16 @@ body {
   transform: translateY(-50%);
 }
 .lockable-field-client-selector .absolute.inset-y-0.right-2 {
+  right: 2.75rem;
+}
+.lockable-field-icon-right-searchable .lockable-field-icon {
+  right: 12px;
+  left: auto;
+}
+.lockable-field-icon-right-searchable .rkm-input {
+  padding-right: 2.75rem;
+}
+.lockable-field-icon-right-searchable .absolute.right-2 {
   right: 2.75rem;
 }
 .service-entry-choice-lock-icon {
@@ -2925,8 +2936,8 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 }
 
 .service-entry-stage-count {
-  display: inline-block;
-  margin-left: 8px;
+  display: block;
+  margin-top: 4px;
   color: #94a3b8;
   font-size: var(--font-xs);
   font-weight: 650;
@@ -3101,6 +3112,9 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+.service-entry-reception-section .service-entry-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .cylinder-optional-items {
@@ -4147,6 +4161,10 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   }
 
   .service-entry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .service-entry-reception-section .service-entry-grid {
     grid-template-columns: 1fr;
   }
 

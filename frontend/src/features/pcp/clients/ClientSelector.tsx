@@ -264,52 +264,52 @@ export function ClientSelector({ value, onSelect, onClear, disabled = false }: P
           disabled={disabled}
         />
 
-        <div className="absolute inset-y-0 right-2 flex items-center gap-1">
-          {value && (
+        {!disabled && (
+          <div className="absolute inset-y-0 right-2 flex items-center gap-1">
+            {value && comboboxOpen && (
+              <button
+                type="button"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-700/50 hover:text-slate-100"
+                aria-label="Limpar cliente selecionado"
+                title="Limpar cliente"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearSelection}
+              >
+                ×
+              </button>
+            )}
+
             <button
               type="button"
               className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-700/50 hover:text-slate-100"
-              disabled={disabled}
-              aria-label="Limpar cliente selecionado"
-              title="Limpar cliente"
+              aria-label={comboboxOpen ? 'Fechar lista de clientes' : 'Abrir lista de clientes'}
+              aria-expanded={comboboxOpen}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={clearSelection}
+              onClick={() => {
+                if (comboboxOpen) {
+                  closeCombobox();
+                } else {
+                  openCombobox();
+                }
+              }}
             >
-              ×
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={comboboxOpen ? 'rotate-180 transition' : 'transition'}
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
-          )}
-
-          <button
-            type="button"
-            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-700/50 hover:text-slate-100"
-            disabled={disabled}
-            aria-label={comboboxOpen ? 'Fechar lista de clientes' : 'Abrir lista de clientes'}
-            aria-expanded={comboboxOpen}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              if (comboboxOpen) {
-                closeCombobox();
-              } else {
-                openCombobox();
-              }
-            }}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={comboboxOpen ? 'rotate-180 transition' : 'transition'}
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {selectedClientDescription && <p className="mt-1.5 truncate text-xs text-slate-500">{selectedClientDescription}</p>}

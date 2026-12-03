@@ -18,6 +18,7 @@ PCP_RECEIVING_FIELDS = {
     "requester",
     "openingDate",
     "receivedBy",
+    "seller",
     "deliveredBy",
     "receivedAccessories",
     "cylinderOptionalItems",

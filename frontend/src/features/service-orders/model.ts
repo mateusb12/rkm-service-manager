@@ -164,6 +164,7 @@ export const createEmptyServiceEntry = () => ({
   fluidApplication: '',
   arrivalMethod: '',
   receivedBy: '',
+  seller: '',
   deliveredBy: '',
   receivedAccessories: '',
   disassemblyOperator: '',

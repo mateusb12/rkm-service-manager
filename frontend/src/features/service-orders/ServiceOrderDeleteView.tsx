@@ -31,6 +31,7 @@ const FIELD_LABELS = {
   cylinderOptionalItems: 'Componentes',
   cylinderOptionalItemsOther: 'Outros componentes',
   receivedBy: 'Recebido por',
+  seller: 'Vendedor',
   deliveredBy: 'Entregue por',
   receivedAccessories: 'Acessórios recebidos',
   disassemblyOperator: 'Responsável pela desmontagem',

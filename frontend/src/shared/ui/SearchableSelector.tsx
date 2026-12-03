@@ -184,7 +184,7 @@ export function SearchableSelector<Option>({
           onKeyDown={handleKeyboard}
           autoComplete="off"
         />
-        {value && (
+        {value && open && (
           <button
             type="button"
             className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-slate-500 hover:text-slate-200"

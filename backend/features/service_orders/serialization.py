@@ -66,7 +66,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
         (
             "client", "orderNumber", "invoiceNumber", "invoiceFileId", "invoiceFile",
             "expectedDeliveryDate", "urgent",
-            "requester", "openingDate", "arrivalMethod", "receivedBy", "deliveredBy",
+            "requester", "openingDate", "arrivalMethod", "receivedBy", "seller", "deliveredBy",
             "receivedAccessories",
         ),
         "arrival",
@@ -130,6 +130,7 @@ def serialize_service_order_summary(order: ServiceOrder) -> dict[str, Any]:
             "name": order.created_by_user.name if order.created_by_user else "",
         },
         "client": payload.get("client", ""),
+        "seller": payload.get("seller", ""),
         "clientId": order.client_id,
         "arrivalMethod": order.arrival_method.value if order.arrival_method else None,
         "clientDetails": {

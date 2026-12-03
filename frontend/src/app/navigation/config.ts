@@ -20,7 +20,7 @@ export const SIDEBAR_ITEMS = [
   /* CICLO OPERACIONAL */
   {
     key: 'receiving',
-    label: 'Recebimento / Entrada',
+    label: 'Ordem de Serviço',
     group: 'Operação',
     status: 'incomplete',
     placeholder: true,
