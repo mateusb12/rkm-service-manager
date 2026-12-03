@@ -2520,12 +2520,20 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   width: 100%;
   min-width: 0;
   min-height: 0;
-  aspect-ratio: 1 / 1;
+  height: auto;
+  aspect-ratio: auto;
 }
 
 .service-entry-invoice-existing-card .service-entry-invoice-preview img,
 .service-entry-invoice-existing-card .service-entry-invoice-preview iframe {
   min-height: 0;
+}
+
+.service-entry-invoice-existing-card .service-entry-invoice-preview img {
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+  background: rgba(15, 23, 42, 0.4);
 }
 
 .service-entry-invoice-existing-card .service-entry-invoice-details button {
@@ -2854,6 +2862,13 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   height: 180px;
   border-radius: 6px;
   object-fit: cover;
+}
+
+/* caixa de altura fixa; foto inteira no aspect ratio original, sem corte */
+.service-entry-photo-item img {
+  height: 220px;
+  object-fit: contain;
+  background: rgba(2, 6, 23, 0.55);
 }
 
 .service-entry-photo-item .service-entry-photo-skeleton {

@@ -124,7 +124,7 @@ export const ServiceEntryPhotoField = ({ label, photos = [], onFiles, onRemove, 
         </label>
       )}
       {photos.length > 0 && (
-        <div className="service-entry-photo-list">
+        <div className="service-entry-photo-list is-original-ratio">
           {photos.map((photo) => {
             const previewKey = `${photo.name}-${photo.lastModified || ''}-${photo.size || ''}`;
             return (

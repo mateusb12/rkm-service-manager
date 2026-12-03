@@ -26,7 +26,7 @@ export type ServiceOrderFileUploadProps = {
   locked?: boolean;
 };
 
-function ServiceOrderFilePreview({ file, previewLabel, documentLabel }) {
+function ServiceOrderFilePreview({ file, previewLabel, documentLabel, originalImage = false }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewState, setPreviewState] = useState<'loading' | 'ready' | 'error'>('loading');
   const contentType = file?.contentType;
@@ -41,7 +41,7 @@ function ServiceOrderFilePreview({ file, previewLabel, documentLabel }) {
     let active = true;
     setPreviewUrl('');
     setPreviewState('loading');
-    void (contentType?.startsWith('image/') ? getFileThumbUrl(file.key) : getFilePreviewUrl(file.key))
+    void (contentType?.startsWith('image/') && !originalImage ? getFileThumbUrl(file.key) : getFilePreviewUrl(file.key))
       .then((url) => {
         if (!active) return;
         setPreviewUrl(url);
@@ -60,7 +60,7 @@ function ServiceOrderFilePreview({ file, previewLabel, documentLabel }) {
     return () => {
       active = false;
     };
-  }, [contentType, file?.key]);
+  }, [contentType, file?.key, originalImage]);
 
   return (
     <button
@@ -141,7 +141,12 @@ const ServiceOrderExistingFileList = ({ files, label, onSelect, loading, selecte
           key={existingFile.id}
         >
           {isAlreadySelected && <span className="service-entry-invoice-already-selected">Já selecionada</span>}
-          <ServiceOrderFilePreview file={existingFile} previewLabel={label} documentLabel={existingFile.kind === 'Imagem' ? 'IMG' : 'FILE'} />
+          <ServiceOrderFilePreview
+            file={existingFile}
+            previewLabel={label}
+            documentLabel={existingFile.kind === 'Imagem' ? 'IMG' : 'FILE'}
+            originalImage
+          />
           <div className="service-entry-invoice-details">
             <strong title={existingFile.name}>{existingFile.name}</strong>
             <small>{existingFile.size}</small>
