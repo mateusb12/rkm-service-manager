@@ -93,8 +93,8 @@ export const ServiceOrderBudgetStep = ({
               <table className="service-entry-table min-w-[1100px]">
                 <thead>
                   <tr>
-                    <th scope="col">Componente</th>
-                    <th scope="col">Solução</th>
+                    <th scope="col">Parte</th>
+                    <th scope="col">Componente/Serviço</th>
                     <th scope="col">Item</th>
                     <th scope="col">Quantidade</th>
                     <th scope="col">Valor unitário</th>

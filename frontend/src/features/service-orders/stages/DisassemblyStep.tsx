@@ -245,7 +245,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
                             <div className="service-entry-checklist-notes grid gap-3">
                               {[
                                 { key: 'diagnosis', label: 'Diagnóstico', placeholder: 'O que foi encontrado?' },
-                                { key: 'solution', label: 'Solução', placeholder: 'O que precisa ser feito?' },
+                                { key: 'solution', label: 'Componente/Serviço', placeholder: 'O que precisa ser feito?' },
                               ].map(({ key, label, placeholder }) => (
                                 <div key={key}>
                                   <label className="service-entry-checklist-notes-label" htmlFor={`disassembly-${key}-${index}`}>

@@ -97,7 +97,7 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
     </dl>
     ${
       checklistRows
-        ? `<table style="margin:8px 0"><thead><tr><th>Componente</th><th>Situação</th><th style="width:24%">Solução</th><th style="width:22%">Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
+        ? `<table style="margin:8px 0"><thead><tr><th>Parte</th><th>Situação</th><th style="width:24%">Componente/Serviço</th><th style="width:22%">Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
       <tbody>${checklistRows}</tbody><tfoot><tr><th colspan="7" class="num">Total do orçamento</th><th class="num">${formatPriceCents(totalCents)}</th></tr></tfoot></table>`
         : '<p class="muted">Nenhum componente avaliado.</p>'
     }
