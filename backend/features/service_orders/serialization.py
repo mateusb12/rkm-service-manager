@@ -6,7 +6,7 @@ from typing import Any, Callable
 from datetime import timezone
 
 from .model import ServiceOrder
-from .disassembly import is_cylinder, normalize_disassembly_checklist
+from .disassembly import normalize_disassembly_checklist
 from .repair import repair_items_completed
 from ..file_storage.model import serialize_file
 from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
@@ -145,8 +145,7 @@ def serialize_service_order_summary(order: ServiceOrder) -> dict[str, Any]:
         "stage": stage.value,
         "stageLabel": STAGE_LABELS[stage],
         "awaitingDisassembly": (
-            is_cylinder(payload)
-            and stage.value in {"recebimento", "identificacao", "desmontagem"}
+            stage == ServiceOrderStage.DESMONTAGEM
             and not payload.get("disassemblyTimingVersion")
         ),
         "awaitingCustomerApproval": (
