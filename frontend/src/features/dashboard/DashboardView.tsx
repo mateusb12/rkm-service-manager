@@ -185,7 +185,7 @@ export const DashboardView = () => {
                     <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
                       {service.equipment}
                     </td>
-                    <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.seller}>
+                    <td className="px-5 py-3 text-slate-300 dashboard-seller-cell" title={service.seller}>
                       {service.seller}
                     </td>
                     <td className="px-5 py-3 text-slate-400">{service.date}</td>

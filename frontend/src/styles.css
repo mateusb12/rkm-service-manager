@@ -351,16 +351,16 @@ select.rkm-input {
   width: 16%;
 }
 .dashboard-client-column {
-  width: 16%;
-}
-.dashboard-equipment-column {
-  width: 16%;
-}
-.dashboard-seller-column {
   width: 13%;
 }
-.dashboard-date-column {
+.dashboard-equipment-column {
+  width: 24%;
+}
+.dashboard-seller-column {
   width: 10%;
+}
+.dashboard-date-column {
+  width: 8%;
 }
 .dashboard-age-column {
   width: 6%;
@@ -372,9 +372,12 @@ select.rkm-input {
   width: 12%;
 }
 .dashboard-equipment-cell {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dashboard-seller-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .dashboard-mini-stepper {
   position: relative;
@@ -1166,7 +1169,7 @@ label.rkm-check input {
     width: 100%;
   }
   .dashboard-services-table {
-    min-width: 880px;
+    min-width: 0;
   }
 }
 .operations-header {
