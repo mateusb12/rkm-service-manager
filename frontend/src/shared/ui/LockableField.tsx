@@ -12,7 +12,7 @@ export const LockableField = ({ locked, children, className = '', showIcon = tru
       (onUnlock ? (
         // The first legend child stays interactive when the fieldset is disabled.
         <legend className="lockable-field-icon lockable-field-unlock">
-          <button type="button" onClick={onUnlock} title="Liberar edição (admin)" aria-label="Liberar edição (admin)">
+          <button type="button" onClick={onUnlock} title="Liberar edição" aria-label="Liberar edição">
             <Lock size={14} aria-hidden="true" />
           </button>
         </legend>

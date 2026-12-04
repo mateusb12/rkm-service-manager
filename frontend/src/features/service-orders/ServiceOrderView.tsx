@@ -888,10 +888,12 @@ export const ServiceOrderView = ({ user }) => {
                 addPhotos={addPhotos}
                 removePhoto={removePhoto}
                 fieldsLocked={Boolean(form.id && progressStep > 0)}
-                canUnlock={can(user, '*')}
+                canUnlock={can(user, '*') || can(user, 'service.update_initial')}
               />
             ) : null}
-            {!canEditCurrentStep ? null : step === 1 ? <ServiceOrderIdentificationStep form={form} set={set} canUnlock={can(user, '*')} /> : null}
+            {!canEditCurrentStep ? null : step === 1 ? (
+              <ServiceOrderIdentificationStep form={form} set={set} canUnlock={can(user, '*') || can(user, 'service.update_initial')} />
+            ) : null}
             {canEditCurrentStep && currentStep.id === 'desmontagem' && (
               <ServiceOrderDisassemblyStep
                 form={form}
