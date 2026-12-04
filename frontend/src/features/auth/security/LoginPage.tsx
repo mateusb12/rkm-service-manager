@@ -9,49 +9,14 @@ import { BUILD_COMMIT, BUILD_COMMIT_DATE, BUILD_COMMIT_TITLE, LOGIN_THEME_STORAG
 
 import { useAuth } from './AuthProvider';
 
-const TEMPORARY_PRODUCTION_PASSWORD = 'Rkm@123456';
-
-const PRODUCTION_PROFILES = [
-  {
-    email: 'admin@rkm.com.br',
-    label: 'Admin',
-    role: 'admin',
-    password: TEMPORARY_PRODUCTION_PASSWORD,
-  },
-  {
-    email: 'mecanico@rkm.com.br',
-    label: 'Mecânico',
-    role: 'mechanic',
-    password: TEMPORARY_PRODUCTION_PASSWORD,
-  },
-  { email: 'pcp@rkm.com.br', label: 'PCP', role: 'pcp', password: TEMPORARY_PRODUCTION_PASSWORD },
-  {
-    email: 'comercial@rkm.com.br',
-    label: 'Comercial',
-    role: 'commercial',
-    password: TEMPORARY_PRODUCTION_PASSWORD,
-  },
-  {
-    email: 'raimundo@rkm.com.br',
-    label: 'Supervisor de Oficina',
-    role: 'workshop_supervisor',
-    password: TEMPORARY_PRODUCTION_PASSWORD,
-  },
-  {
-    email: 'comercial@rkmhidro.com.br',
-    label: 'Supervisor Comercial',
-    role: 'commercial_supervisor',
-    password: TEMPORARY_PRODUCTION_PASSWORD,
-  },
-];
-
 export function LoginPage() {
   const { user, backendOnline, login, devCredentials } = useAuth();
   const isProduction = import.meta.env.PROD;
-  const loginProfiles = isProduction ? PRODUCTION_PROFILES : devCredentials;
+  const loginProfiles = isProduction ? [] : devCredentials;
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
@@ -141,15 +106,50 @@ export function LoginPage() {
             </label>
             <label className="block text-sm font-medium mt-4 mb-2">
               Senha
-              <input
-                className="rkm-input zenit-field mt-2 disabled:cursor-not-allowed disabled:opacity-50"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-                required
-                disabled={!backendOnline}
-              />
+              <span className="relative block mt-2">
+                <input
+                  className="rkm-input zenit-field pr-11 disabled:cursor-not-allowed disabled:opacity-50"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  disabled={!backendOnline}
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  disabled={!backendOnline}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    {showPassword ? (
+                      <>
+                        <path d="M3 3l18 18" />
+                        <path d="M10.6 10.6a2 2 0 002.8 2.8" />
+                        <path d="M9.9 5.2A11 11 0 0112 5c5 0 9 4 10 7-.4 1.2-1.3 2.4-2.5 3.4" />
+                        <path d="M6.2 6.2C4.1 7.4 2.6 9.2 2 12c.5 2.1 3.8 7 10 7 1.1 0 2.2-.2 3.2-.5" />
+                      </>
+                    ) : (
+                      <>
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </>
+                    )}
+                  </svg>
+                </button>
+              </span>
             </label>
             {error && <div className="alert-critical rounded-lg p-3 text-sm text-rose-200 mt-4">{error}</div>}
             {!backendOnline && <div className="text-xs text-rose-300 mt-4">Ligue o backend para liberar o login.</div>}
