@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select
 
 from app import app, create_app
-from features.auth.model import AuthSession, ROLE_LABELS, ROLE_PERMISSIONS, User
+from features.auth.model import AuthSession, User
 from features.auth.repository import auth_database, password_hash, session, verify_password
 
 
@@ -130,7 +130,7 @@ def test_auth_contract(auth_client, subtests):
         updated_response = auth_client.patch(
             f"/admin/users/{user_id}",
             headers=admin_headers,
-            json={"name": "Usuário Atualizado", "role": "mechanic"},
+            json={"name": "Usuário Atualizado", "role": "mechanic", "bench": "Mecânico A"},
         )
         assert updated_response.status_code == 200
         assert updated_response.json["name"] == "Usuário Atualizado"
@@ -185,44 +185,6 @@ def test_auth_contract(auth_client, subtests):
             finally:
                 database.close()
 
-    with subtests.test(msg="1.7 os quatro papéis devem expor permissões e labels do Go"):
-        assert ROLE_LABELS == {
-            "admin": "Admin",
-            "mechanic": "Mecânico",
-            "pcp": "PCP",
-            "commercial": "Comercial",
-        }
-        assert ROLE_PERMISSIONS == {
-            "admin": ["*"],
-            "mechanic": [
-                "service.view_assigned",
-                "service.edit_assigned",
-                "authorization.request",
-                "dashboard.mybench",
-                    "files.view",
-                    "files.manage",
-            ],
-            "pcp": [
-                "service.view_status",
-                "service.create",
-                "service.update_initial",
-                "service.close_administrative",
-                "dashboard.pcp",
-                "clients.view",
-                "clients.manage",
-                    "price_catalog.manage",
-                    "files.view",
-                    "files.manage",
-            ],
-            "commercial": [
-                "dashboard.view",
-                "service.view_status",
-                "service.budget.update",
-                "price_catalog.view",
-                "price_catalog.create",
-            ],
-        }
-
     with subtests.test(msg="1.8 token Bearer inválido deve ser rejeitado"):
         response = auth_client.get(
             "/auth/me", headers={"Authorization": "Bearer invalid-token"}
@@ -238,6 +200,7 @@ def test_auth_contract(auth_client, subtests):
                 "name": "Desativado",
                 "email": "desativado@rkm.com.br",
                 "role": "mechanic",
+                "bench": "Mecânico A",
                 "password": "Senha@123",
             },
         )
@@ -264,4 +227,82 @@ def test_auth_contract(auth_client, subtests):
         response = auth_client.get("/auth/login")
         assert response.status_code == 405
         assert response.json == {"error": "method_not_allowed"}
+
+
+def test_role_access_rules_endpoint_returns_backend_profiles(auth_client):
+    admin_tokens = login(auth_client, "admin@rkm.com.br")
+    headers = {"Authorization": f"Bearer {admin_tokens.json['accessToken']}"}
+
+    response = auth_client.get("/admin/roles/permissions", headers=headers)
+
+    assert response.status_code == 200
+    assert [role["key"] for role in response.json] == [
+        "admin",
+        "pcp",
+        "workshop_supervisor",
+        "commercial_supervisor",
+        "mechanic",
+        "commercial",
+    ]
+    by_key = {role["key"]: role for role in response.json}
+    assert by_key["admin"]["permissions"] == ["*"]
+    assert by_key["admin"]["label"] == "Administrador"
+    assert by_key["commercial_supervisor"]["label"] == "Supervisor Comercial"
+    assert by_key["commercial_supervisor"]["permissions"] == by_key["admin"]["permissions"]
+    assert by_key["commercial_supervisor"]["capabilities"] == by_key["admin"]["capabilities"]
+    operational_roles = [
+        role for role in response.json if role["key"] not in {"admin", "commercial_supervisor"}
+    ]
+    assert all(role["permissions"] == operational_roles[0]["permissions"] for role in operational_roles)
+    assert "users.manage" not in operational_roles[0]["permissions"]
+    assert all(role["capabilities"] == operational_roles[0]["capabilities"] for role in operational_roles)
+    assert "ui.users" not in operational_roles[0]["capabilities"]
+
+    mechanic_tokens = login(auth_client, "mecanico@rkm.com.br")
+    denied = auth_client.get(
+        "/admin/roles/permissions",
+        headers={"Authorization": f"Bearer {mechanic_tokens.json['accessToken']}"},
+    )
+    assert denied.status_code == 403
+
+
+def test_commercial_supervisor_can_manage_users_and_reset_password(auth_client):
+    admin_tokens = login(auth_client, "admin@rkm.com.br")
+    admin_headers = {"Authorization": f"Bearer {admin_tokens.json['accessToken']}"}
+    supervisor = auth_client.post(
+        "/admin/users",
+        headers=admin_headers,
+        json={
+            "name": "Supervisor Comercial",
+            "email": "supervisor.comercial@rkm.com.br",
+            "role": "commercial_supervisor",
+            "password": "Senha@123",
+        },
+    )
+    assert supervisor.status_code == 201
+
+    supervisor_tokens = login(auth_client, "supervisor.comercial@rkm.com.br", "Senha@123")
+    supervisor_headers = {"Authorization": f"Bearer {supervisor_tokens.json['accessToken']}"}
+    assert auth_client.get("/admin/users", headers=supervisor_headers).status_code == 200
+
+    created = auth_client.post(
+        "/admin/users",
+        headers=supervisor_headers,
+        json={
+            "name": "Usuário Gerenciado",
+            "email": "gerenciado@rkm.com.br",
+            "role": "commercial",
+            "password": "Senha@123",
+        },
+    )
+    assert created.status_code == 201
+
+    updated = auth_client.patch(
+        f"/admin/users/{created.json['id']}",
+        headers=supervisor_headers,
+        json={"password": "NovaSenha@123"},
+    )
+    assert updated.status_code == 200
+    assert login(auth_client, "gerenciado@rkm.com.br", "Senha@123").status_code == 401
+    assert login(auth_client, "gerenciado@rkm.com.br", "NovaSenha@123").status_code == 200
 

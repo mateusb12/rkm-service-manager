@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+try:
+    from ..auth.model import authorization_role
+except ImportError:
+    from features.auth.model import authorization_role
+
 
 def _budget_line_references(payload):
     for item in payload.get("disassemblyChecklist") or []:
@@ -119,7 +124,7 @@ def apply_repair_transition(existing, incoming, user, current_stage, requested_s
 
     lines = list(_budget_line_references(incoming))
     all_items_completed = bool(lines) and all(line.get("repairCompletedAt") for _, line, _ in lines)
-    if all_items_completed and user.role in {"admin", "mechanic", "workshop_supervisor"}:
+    if all_items_completed and authorization_role(user.role) in {"admin", "mechanic", "workshop_supervisor"}:
         incoming["repairCompletedAt"] = incoming.get("repairCompletedAt") or now
         incoming["stage"] = "entrega"
         incoming["status"] = "Em entrega"

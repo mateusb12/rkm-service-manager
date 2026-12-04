@@ -60,8 +60,8 @@ export const ServiceOrderView = ({ user }) => {
   const canCreateOrder = can(user, 'service.create');
   const canEditBudget = can(user, 'service.budget.update');
   const canEditAssignedOrders = can(user, 'service.edit_assigned');
-  const isBudgetOnlyUser = canEditBudget && !canEditAssignedOrders;
-  const canViewOrders = can(user, 'service.view_assigned') || can(user, 'service.view_status');
+  const isBudgetOnlyUser = can(user, 'service.budget.view') && !canEditAssignedOrders;
+  const canViewOrders = can(user, 'service.view_assigned') || can(user, 'service.view_status') || can(user, 'service.budget.view');
   const showDevGuides = useLocalDevelopment();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -888,12 +888,10 @@ export const ServiceOrderView = ({ user }) => {
                 addPhotos={addPhotos}
                 removePhoto={removePhoto}
                 fieldsLocked={Boolean(form.id && progressStep > 0)}
-                canUnlock={user?.role === 'admin'}
+                canUnlock={can(user, '*')}
               />
             ) : null}
-            {!canEditCurrentStep ? null : step === 1 ? (
-              <ServiceOrderIdentificationStep form={form} set={set} canUnlock={user?.role === 'admin'} />
-            ) : null}
+            {!canEditCurrentStep ? null : step === 1 ? <ServiceOrderIdentificationStep form={form} set={set} canUnlock={can(user, '*')} /> : null}
             {canEditCurrentStep && currentStep.id === 'desmontagem' && (
               <ServiceOrderDisassemblyStep
                 form={form}

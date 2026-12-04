@@ -102,7 +102,7 @@ export const SIDEBAR_ITEMS = [
   },
   {
     key: 'users',
-    label: 'Usuários',
+    label: 'Acessos',
     group: 'Gestão',
     status: 'ok',
     permissions: ['ui.users'],

@@ -9,7 +9,17 @@ from typing import Any, Callable
 
 from flask import current_app, g, jsonify, request
 from flask_smorest import Blueprint
-from .model import ROLE_LABELS, ROLE_PERMISSIONS, AuthSession, User, serialize_user, summarize_user
+from .model import (
+    ADMIN_ROLE_LABELS,
+    ROLE_LABELS,
+    AuthSession,
+    User,
+    authorization_role,
+    capabilities_for_role,
+    permissions_for_role,
+    serialize_user,
+    summarize_user,
+)
 from .repository import (
     auth_database,
     authenticate,
@@ -41,6 +51,14 @@ AUTH_TRANSPORT_HEADER = "X-Auth-Transport"
 REFRESH_TOKEN_HEADER = "X-Refresh-Token"
 AUTH_BLUEPRINT = Blueprint("auth", __name__, url_prefix="/auth")
 ADMIN_BLUEPRINT = Blueprint("auth_admin", __name__, url_prefix="/admin")
+ACCESS_MATRIX_ROLE_KEYS = (
+    "admin",
+    "pcp",
+    "workshop_supervisor",
+    "commercial_supervisor",
+    "mechanic",
+    "commercial",
+)
 
 
 def schema_error_response(error: SchemaError):
@@ -66,7 +84,8 @@ def require_specific_permission(permission: str) -> Callable:
                 database.close()
                 return jsonify({"error": "authentication_required"}), 401
             try:
-                if "*" not in ROLE_PERMISSIONS[user.role] and permission not in ROLE_PERMISSIONS[user.role]:
+                granted = permissions_for_role(user.role) or []
+                if "*" not in granted and permission not in granted:
                     return jsonify({"error": "permission_denied"}), 403
                 g.current_user = user
                 return view(*args, **kwargs)
@@ -89,7 +108,7 @@ def require_one_of_permissions(*permissions: str) -> Callable:
                 database.close()
                 return jsonify({"error": "authentication_required"}), 401
             try:
-                granted = ROLE_PERMISSIONS[user.role]
+                granted = permissions_for_role(user.role) or []
                 if "*" not in granted and not any(permission in granted for permission in permissions):
                     return jsonify({"error": "permission_denied"}), 403
                 g.current_user = user
@@ -230,6 +249,26 @@ def list_users():
         return jsonify([summarize_user(user) for user in list_user_records(database)])
     finally:
         database.close()
+
+
+@ADMIN_BLUEPRINT.get("/roles/permissions")
+@require_specific_permission("users.manage")
+def list_role_permissions():
+    roles = []
+    for role in ACCESS_MATRIX_ROLE_KEYS:
+        permissions = permissions_for_role(role)
+        capabilities = capabilities_for_role(role)
+        if permissions is None or capabilities is None:
+            continue
+        roles.append(
+            {
+                "key": role,
+                "label": ADMIN_ROLE_LABELS.get(role, ROLE_LABELS.get(role, role)),
+                "permissions": permissions,
+                "capabilities": capabilities,
+            }
+        )
+    return jsonify(roles)
 
 
 @ADMIN_BLUEPRINT.post("/users")

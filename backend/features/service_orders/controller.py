@@ -10,9 +10,11 @@ from sqlalchemy.exc import IntegrityError
 
 try:
     from ..auth.controller import require_one_of_permissions, require_specific_permission
+    from ..auth.model import authorization_role
     from ..auth.repository import session
 except ImportError:
     from features.auth.controller import require_one_of_permissions, require_specific_permission
+    from features.auth.model import authorization_role
     from features.auth.repository import session
 
 from .model import ArrivalMethod, ServiceOrder
@@ -43,9 +45,9 @@ SERVICE_ORDERS_BLUEPRINT = Blueprint(
 
 
 @SERVICE_ORDERS_BLUEPRINT.get("/stages")
-@require_one_of_permissions("service.view_assigned", "service.view_status")
+@require_one_of_permissions("service.view_assigned", "service.view_status", "service.budget.view")
 def list_stages():
-    return jsonify(serialize_service_order_stage_catalog(g.current_user.role))
+    return jsonify(serialize_service_order_stage_catalog(authorization_role(g.current_user.role)))
 
 
 def _validated_payload():
@@ -77,7 +79,7 @@ def _validated_payload():
     normalized.pop("client", None)
     normalized.pop("arrivalMethod", None)
     normalized = normalize_disassembly_checklist(normalized)
-    if g.current_user.role == "pcp":
+    if authorization_role(g.current_user.role) == "pcp":
         for field in (
             "cylinderInternalDiameter",
             "cylinderExternalDiameter",
@@ -90,26 +92,26 @@ def _validated_payload():
 
 
 @SERVICE_ORDERS_BLUEPRINT.get("")
-@require_one_of_permissions("service.view_assigned", "service.view_status")
+@require_one_of_permissions("service.view_assigned", "service.view_status", "service.budget.view")
 def list_orders():
     database = session()
     try:
         orders = list_service_orders(database, request.args.get("status", "").strip())
-        role = g.current_user.role
+        role = authorization_role(g.current_user.role)
         return jsonify([serialize_service_order(order, role) for order in orders])
     finally:
         database.close()
 
 
 @SERVICE_ORDERS_BLUEPRINT.get("/<order_id>")
-@require_one_of_permissions("service.view_assigned", "service.view_status")
+@require_one_of_permissions("service.view_assigned", "service.view_status", "service.budget.view")
 def get_order(order_id: str):
     database = session()
     try:
         order = find_service_order(database, normalize_order_number(order_id))
         if not order:
             return jsonify({"error": "service_order_not_found"}), 404
-        return jsonify(serialize_service_order(order, g.current_user.role))
+        return jsonify(serialize_service_order(order, authorization_role(g.current_user.role)))
     finally:
         database.close()
 
@@ -121,11 +123,12 @@ def create_order():
     payload, client_id, invoice_file_id, error = _validated_payload()
     if error:
         return error
-    if not can_create_service_order(g.current_user.role, parse_stage(payload["stage"])):
+    role = authorization_role(g.current_user.role)
+    if not can_create_service_order(role, parse_stage(payload["stage"])):
         return jsonify({"error": "service_order_stage_restricted"}), 403
     if payload.get("disassemblyAction"):
         return jsonify({"error": "save_order_before_disassembly"}), 409
-    if g.current_user.role == "pcp":
+    if role == "pcp":
         for field in ("disassemblyAction", "disassemblyIndex", "disassemblyStartedAt", "disassemblyEndedAt",
                       "disassemblyComplete", "disassemblyTimingVersion", "disassemblyChecklist"):
             payload.pop(field, None)
@@ -171,7 +174,7 @@ def create_order():
     try:
         save_service_order(database, order)
         database.commit()
-        return jsonify(serialize_service_order(order, g.current_user.role)), 201
+        return jsonify(serialize_service_order(order, role)), 201
     except IntegrityError:
         database.rollback()
         return jsonify({"error": "service_order_already_exists"}), 409
@@ -213,7 +216,7 @@ def update_order(order_id: str):
         )
         if invoice_file_id and not invoice_file:
             return jsonify({"error": "invoice_file_not_found"}), 400
-        if g.current_user.role not in {"mechanic", "workshop_supervisor", "commercial"}:
+        if authorization_role(g.current_user.role) not in {"mechanic", "workshop_supervisor", "commercial"}:
             order.client_id = client.id
             order.invoice_file_id = invoice_file.id if invoice_file else None
             order.arrival_method = (
@@ -225,7 +228,7 @@ def update_order(order_id: str):
         payload["updatedAt"] = order.updated_at.isoformat()
         order.payload = payload
         database.commit()
-        return jsonify(serialize_service_order(order, g.current_user.role))
+        return jsonify(serialize_service_order(order, authorization_role(g.current_user.role)))
     finally:
         database.close()
 

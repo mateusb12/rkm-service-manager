@@ -4,6 +4,7 @@ export const ROLES = [
   { key: 'admin', label: 'Admin', tagClass: 'tag-violet' },
   { key: 'mechanic', label: 'Mecânico', tagClass: 'tag-slate' },
   { key: 'workshop_supervisor', label: 'Supervisor de Oficina', tagClass: 'tag-cyan' },
+  { key: 'commercial_supervisor', label: 'Supervisor Comercial', tagClass: 'tag-violet' },
   { key: 'pcp', label: 'PCP', tagClass: 'tag-amber' },
   { key: 'commercial', label: 'Comercial', tagClass: 'tag-blue' },
 ];
@@ -16,7 +17,7 @@ export const mockUsers = [
   { id: 'u6', name: 'Marcelo R.', role: 'mechanic', short: 'MR' },
 ];
 
-export const ALL_ROLES = ['admin', 'mechanic', 'workshop_supervisor', 'pcp', 'commercial'];
+export const ALL_ROLES = ['admin', 'mechanic', 'workshop_supervisor', 'commercial_supervisor', 'pcp', 'commercial'];
 
 export const userById = (id) => mockUsers.find((u) => u.id === id);
 

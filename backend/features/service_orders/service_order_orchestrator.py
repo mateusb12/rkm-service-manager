@@ -5,6 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+try:
+    from ..auth.model import authorization_role
+except ImportError:
+    from features.auth.model import authorization_role
+
 from .disassembly import apply_disassembly_transition, normalize_disassembly_checklist
 from .policy import can_update_service_order
 from .repair import apply_repair_transition
@@ -145,7 +150,8 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
     requested_stage = parse_stage(incoming["stage"])
     is_downgrade = SERVICE_ORDER_STAGES.index(requested_stage) < SERVICE_ORDER_STAGES.index(current_stage)
     target_stage = current_stage if is_downgrade else requested_stage
-    pcp_receiving_only = user.role == "pcp" and current_stage not in {
+    role = authorization_role(user.role)
+    pcp_receiving_only = role == "pcp" and current_stage not in {
         ServiceOrderStage.RECEBIMENTO,
         ServiceOrderStage.IDENTIFICACAO,
     }
@@ -154,18 +160,18 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
     has_transition_action = incoming.get("disassemblyAction") or incoming.get("repairAction") or incoming.get("approvalAction")
     if (has_server_owned_work or has_transition_action) and incoming.get("updatedAt") != existing.get("updatedAt"):
         return ServiceOrderUpdateResult("stale_service_order", current_stage, incoming)
-    if not can_update_service_order(user.role, current_stage, target_stage):
+    if not can_update_service_order(role, current_stage, target_stage):
         return ServiceOrderUpdateResult("service_order_update_restricted", current_stage, incoming)
-    if user.role == "pcp" and incoming.get("disassemblyAction"):
+    if role == "pcp" and incoming.get("disassemblyAction"):
         return ServiceOrderUpdateResult("service_order_update_restricted", current_stage, incoming)
     if existing.get("disassemblyTimingVersion") and incoming.get("orderType") != existing.get("orderType"):
         return ServiceOrderUpdateResult("disassembly_preparation_locked", current_stage, incoming)
 
     if pcp_receiving_only:
         incoming = _merge_pcp_receiving_payload(existing, incoming)
-    elif user.role == "commercial":
+    elif role == "commercial":
         incoming = _merge_commercial_budget_payload(existing, incoming)
-    elif user.role in {"mechanic", "workshop_supervisor"}:
+    elif role in {"mechanic", "workshop_supervisor"}:
         incoming = _merge_mechanic_payload(existing, incoming, current_stage)
 
     approval_action = incoming.pop("approvalAction", None)
@@ -177,7 +183,7 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
     if approval_status_changed and not approval_action:
         return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
     if approval_action:
-        if current_stage != ServiceOrderStage.ORCAMENTO or user.role not in {"admin", "commercial"}:
+        if current_stage != ServiceOrderStage.ORCAMENTO or role not in {"admin", "commercial"}:
             return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
         if approval_action not in {"approve", "reject"}:
             return ServiceOrderUpdateResult("approval_transition_requires_action", current_stage, incoming)
