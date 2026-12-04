@@ -236,7 +236,9 @@ def dev_credentials():
     credentials = [("admin@rkm.com.br", "DUMMY_PASSWORD_ADMIN", "admin", "Admin"),
                    ("mecanico@rkm.com.br", "DUMMY_PASSWORD_MECHANIC", "mechanic", "Mecânico"),
                    ("pcp@rkm.com.br", "DUMMY_PASSWORD_PCP", "pcp", "PCP"),
-                   ("comercial@rkm.com.br", "DUMMY_PASSWORD_COMMERCIAL", "commercial", "Comercial")]
+                   ("comercial@rkm.com.br", "DUMMY_PASSWORD_COMMERCIAL", "commercial", "Comercial"),
+                   ("raimundo@rkm.com.br", "DUMMY_PASSWORD_WORKSHOP_SUPERVISOR", "workshop_supervisor", "Supervisor de Oficina"),
+                   ("comercial@rkmhidro.com.br", "DUMMY_PASSWORD_COMMERCIAL_SUPERVISOR", "commercial_supervisor", "Supervisor Comercial")]
     return jsonify([{"email": email, "password": os.getenv(password, "Rkm@123456"), "role": role, "label": label}
                     for email, password, role, label in credentials])
 

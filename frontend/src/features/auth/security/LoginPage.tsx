@@ -31,6 +31,18 @@ const PRODUCTION_PROFILES = [
     role: 'commercial',
     password: TEMPORARY_PRODUCTION_PASSWORD,
   },
+  {
+    email: 'raimundo@rkm.com.br',
+    label: 'Supervisor de Oficina',
+    role: 'workshop_supervisor',
+    password: TEMPORARY_PRODUCTION_PASSWORD,
+  },
+  {
+    email: 'comercial@rkmhidro.com.br',
+    label: 'Supervisor Comercial',
+    role: 'commercial_supervisor',
+    password: TEMPORARY_PRODUCTION_PASSWORD,
+  },
 ];
 
 export function LoginPage() {
@@ -165,7 +177,7 @@ export function LoginPage() {
               </div>
               <span className="tag tag-amber">RKM</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {loginProfiles.map((credential) => (
                 <button
                   key={credential.email}

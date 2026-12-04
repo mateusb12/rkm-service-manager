@@ -229,6 +229,17 @@ def test_auth_contract(auth_client, subtests):
         assert response.json == {"error": "method_not_allowed"}
 
 
+def test_dev_credentials_include_supervisor_profiles(auth_client):
+    response = auth_client.get("/auth/dev-credentials")
+
+    assert response.status_code == 200
+    profiles = {credential["role"]: credential for credential in response.json}
+    assert profiles["workshop_supervisor"]["email"] == "raimundo@rkm.com.br"
+    assert profiles["workshop_supervisor"]["label"] == "Supervisor de Oficina"
+    assert profiles["commercial_supervisor"]["email"] == "comercial@rkmhidro.com.br"
+    assert profiles["commercial_supervisor"]["label"] == "Supervisor Comercial"
+
+
 def test_role_access_rules_endpoint_returns_backend_profiles(auth_client):
     admin_tokens = login(auth_client, "admin@rkm.com.br")
     headers = {"Authorization": f"Bearer {admin_tokens.json['accessToken']}"}
