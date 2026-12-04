@@ -234,7 +234,7 @@ def update_order(order_id: str):
 
 
 @SERVICE_ORDERS_BLUEPRINT.delete("/<order_id>")
-@require_specific_permission("service.edit_assigned")
+@require_specific_permission("service.delete")
 def delete_order(order_id: str):
     database = session()
     try:

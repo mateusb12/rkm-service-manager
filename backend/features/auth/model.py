@@ -8,7 +8,14 @@ from sqlalchemy import Boolean, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
-ROLE_PERMISSIONS = {"admin": ["*"]}
+ROLE_PERMISSIONS = {
+    "admin": ["*"],
+    "mechanic": ["service.view_assigned", "service.edit_assigned", "authorization.request", "dashboard.mybench", "files.view", "files.manage"],
+    "workshop_supervisor": ["service.view_assigned", "service.edit_assigned", "authorization.request", "dashboard.mybench", "files.view", "files.manage"],
+    "pcp": ["service.view_status", "service.create", "service.update_initial", "service.close_administrative", "dashboard.pcp", "clients.view", "clients.manage", "price_catalog.manage", "files.view", "files.manage"],
+    "commercial": ["dashboard.view", "service.view_status", "service.budget.update", "price_catalog.view", "price_catalog.create"],
+    "commercial_supervisor": ["*"],
+}
 
 ROLE_CAPABILITIES = {
     "admin": [
@@ -16,23 +23,24 @@ ROLE_CAPABILITIES = {
         "ui.workshop_benches", "ui.roadmap", "ui.files", "ui.users", "ui.pcp_clients",
         "ui.price_catalog", "ui.populator",
     ],
-}
-
-ROLE_LABELS = {
-    "admin": "Admin",
-    "mechanic": "Mecânico",
-    "workshop_supervisor": "Supervisor de Oficina",
-    "commercial_supervisor": "Supervisor Comercial",
-    "pcp": "PCP",
-    "commercial": "Comercial",
-}
-ADMIN_ROLE_LABELS = {
-    "admin": "Administrador",
-    "pcp": "PCP",
-    "mechanic": "Mecânico",
-    "workshop_supervisor": "Supervisor de Oficina",
-    "commercial_supervisor": "Supervisor Comercial",
-    "commercial": "Comercial",
+    "mechanic": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap",
+    ],
+    "workshop_supervisor": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap",
+    ],
+    "pcp": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap", "ui.pcp_clients", "ui.price_catalog",
+    ],
+    "commercial": ["ui.dashboard", "ui.receiving", "ui.price_catalog"],
+    "commercial_supervisor": [
+        "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
+        "ui.workshop_benches", "ui.roadmap", "ui.files", "ui.users", "ui.pcp_clients",
+        "ui.price_catalog", "ui.populator",
+    ],
 }
 
 ADMIN_OPERATIONAL_PERMISSIONS = [
@@ -52,6 +60,7 @@ ADMIN_OPERATIONAL_PERMISSIONS = [
     "service.budget.view",
     "service.close_administrative",
     "service.create",
+    "service.delete",
     "service.edit_assigned",
     "service.update_initial",
     "service.view_assigned",
@@ -62,15 +71,26 @@ ADMIN_OPERATIONAL_CAPABILITIES = [
     capability for capability in ROLE_CAPABILITIES["admin"] if capability != "ui.users"
 ]
 
-for role in ROLE_LABELS:
-    if role != "admin":
-        if role == "commercial_supervisor":
-            ROLE_PERMISSIONS[role] = ROLE_PERMISSIONS["admin"]
-            ROLE_CAPABILITIES[role] = ROLE_CAPABILITIES["admin"]
-        else:
-            ROLE_PERMISSIONS[role] = ADMIN_OPERATIONAL_PERMISSIONS
-            ROLE_CAPABILITIES[role] = ADMIN_OPERATIONAL_CAPABILITIES
+for role in ("pcp", "workshop_supervisor"):
+    ROLE_PERMISSIONS[role] = ADMIN_OPERATIONAL_PERMISSIONS
+    ROLE_CAPABILITIES[role] = ADMIN_OPERATIONAL_CAPABILITIES
 
+ROLE_LABELS = {
+    "admin": "Admin",
+    "mechanic": "Mecânico",
+    "workshop_supervisor": "Supervisor de Oficina",
+    "commercial_supervisor": "Supervisor Comercial",
+    "pcp": "PCP",
+    "commercial": "Comercial",
+}
+ADMIN_ROLE_LABELS = {
+    "admin": "Administrador",
+    "pcp": "PCP",
+    "mechanic": "Mecânico",
+    "workshop_supervisor": "Supervisor de Oficina",
+    "commercial_supervisor": "Supervisor Comercial",
+    "commercial": "Comercial",
+}
 
 def permissions_for_role(role: str) -> list[str] | None:
     return ROLE_PERMISSIONS.get(role)
@@ -81,7 +101,7 @@ def capabilities_for_role(role: str) -> list[str] | None:
 
 
 def authorization_role(role: str) -> str:
-    return "admin" if role in ROLE_LABELS else role
+    return "admin" if role in {"admin", "pcp", "workshop_supervisor", "commercial_supervisor"} else role
 
 
 class Base(DeclarativeBase):

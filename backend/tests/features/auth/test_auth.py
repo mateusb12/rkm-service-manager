@@ -250,18 +250,26 @@ def test_role_access_rules_endpoint_returns_backend_profiles(auth_client):
     assert by_key["commercial_supervisor"]["label"] == "Supervisor Comercial"
     assert by_key["commercial_supervisor"]["permissions"] == by_key["admin"]["permissions"]
     assert by_key["commercial_supervisor"]["capabilities"] == by_key["admin"]["capabilities"]
-    operational_roles = [
-        role for role in response.json if role["key"] not in {"admin", "commercial_supervisor"}
-    ]
-    assert all(role["permissions"] == operational_roles[0]["permissions"] for role in operational_roles)
-    assert "users.manage" not in operational_roles[0]["permissions"]
-    assert all(role["capabilities"] == operational_roles[0]["capabilities"] for role in operational_roles)
-    assert "ui.users" not in operational_roles[0]["capabilities"]
+    for role_key in ("mechanic", "workshop_supervisor", "pcp", "commercial"):
+        assert "*" not in by_key[role_key]["permissions"]
+        assert "users.manage" not in by_key[role_key]["permissions"]
+        assert "ui.users" not in by_key[role_key]["capabilities"]
+    assert "service.create" not in by_key["mechanic"]["permissions"]
+    assert "clients.manage" not in by_key["commercial"]["permissions"]
+    assert "service.delete" not in by_key["mechanic"]["permissions"]
+    assert "service.delete" not in by_key["commercial"]["permissions"]
 
     mechanic_tokens = login(auth_client, "mecanico@rkm.com.br")
     denied = auth_client.get(
         "/admin/roles/permissions",
         headers={"Authorization": f"Bearer {mechanic_tokens.json['accessToken']}"},
+    )
+    assert denied.status_code == 403
+
+    commercial_tokens = login(auth_client, "comercial@rkm.com.br")
+    denied = auth_client.get(
+        "/admin/roles/permissions",
+        headers={"Authorization": f"Bearer {commercial_tokens.json['accessToken']}"},
     )
     assert denied.status_code == 403
 

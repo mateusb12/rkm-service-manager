@@ -70,7 +70,7 @@ export function buildPermissionGroups(roleRules: RoleAccessRules[]): PermissionG
         permissionRow('service-initial', 'Criar ordem de serviço e editar recebimento ou identificação', roles, (rules) =>
           hasAnyRule(rules, ['service.create', 'service.update_initial']),
         ),
-        permissionRow('service-delete', 'Excluir ordem de serviço', roles, (rules) => hasRule(rules, 'service.edit_assigned')),
+        permissionRow('service-delete', 'Excluir ordem de serviço', roles, (rules) => hasRule(rules, 'service.delete')),
       ],
     },
     {
@@ -118,4 +118,4 @@ export function buildPermissionGroups(roleRules: RoleAccessRules[]): PermissionG
 }
 
 export const navigationNote =
-  'A navegação indica quais páginas aparecem no menu; isso não garante que todas as funções estejam disponíveis. Painel e Ordens de Serviço aparecem para todos e foram omitidos. Os cargos compartilham as permissões operacionais do admin; a gestão de usuários e acessos continua exclusiva do admin.';
+  'A navegação indica quais páginas aparecem no menu; isso não garante que todas as funções estejam disponíveis. Painel e Ordens de Serviço aparecem para todos e foram omitidos. Admin e Supervisor Comercial têm acesso administrativo; os demais cargos mantêm permissões específicas de sua função.';

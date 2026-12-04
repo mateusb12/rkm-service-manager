@@ -202,7 +202,7 @@ def test_service_order_links_invoice_file_by_foreign_key(service_orders_client):
             database.close()
 
 
-def test_stage_catalog_is_shared_across_roles(service_orders_client):
+def test_stage_catalog_respects_role_permissions(service_orders_client):
     admin = service_orders_client.get(
         "/service-orders/stages", headers=login(service_orders_client, "admin@rkm.com.br")
     )
@@ -217,9 +217,8 @@ def test_stage_catalog_is_shared_across_roles(service_orders_client):
         "/service-orders/stages", headers=login(service_orders_client, "comercial@rkm.com.br")
     )
     assert all(response.status_code == 200 for response in (admin, pcp, mechanic, commercial))
-    assert pcp.json == admin.json
-    assert mechanic.json == admin.json
-    assert commercial.json == admin.json
+    assert mechanic.json != admin.json
+    assert commercial.json != admin.json
 
 
 def test_service_order_updates_without_changing_identity(service_orders_client):
@@ -243,7 +242,7 @@ def test_service_order_updates_without_changing_identity(service_orders_client):
     assert conflict.status_code == 409
 
 
-def test_commercial_has_admin_operational_access(service_orders_client):
+def test_commercial_does_not_have_admin_operational_access(service_orders_client):
     client = service_orders_client
     admin = login(client, "admin@rkm.com.br")
     commercial = login(client, "comercial@rkm.com.br")
@@ -268,34 +267,17 @@ def test_commercial_has_admin_operational_access(service_orders_client):
     )
     assert created.status_code == 201
 
+    denied_create = client.post(
+        "/service-orders",
+        headers=commercial,
+        json=order_payload("20265585"),
+    )
+    assert denied_create.status_code == 403
+
     detail = client.get("/service-orders/20265586", headers=commercial)
     assert detail.status_code == 200
-    admin_detail = client.get("/service-orders/20265586", headers=admin)
-    assert detail.json == admin_detail.json
-
-    edited = _put_order(
-        client,
-        commercial,
-        detail.json,
-        disassemblyChecklist=[
-            {
-                **detail.json["disassemblyChecklist"][0],
-                "notes": "Avaliação atualizada pelo Comercial",
-                "budgetItem": "Haste recuperada",
-                "budgetQuantity": "1",
-            }
-        ],
-    )
-    assert edited.status_code == 200, edited.json
-    assert edited.json["disassemblyChecklist"][0]["budgetItem"] == "Haste recuperada"
-    assert edited.json["disassemblyChecklist"][0]["diagnosis"] == "Desgaste confirmado"
-
-    advanced = _put_order(client, commercial, edited.json, stage="reparo", status="Em reparo")
-    assert advanced.status_code == 409
-    assert advanced.json["error"] == "customer_approval_required"
-    admin_advance = _put_order(client, admin, edited.json, stage="reparo", status="Em reparo")
-    assert admin_advance.status_code == advanced.status_code
-    assert admin_advance.json["error"] == advanced.json["error"]
+    denied_update = _put_order(client, commercial, detail.json)
+    assert denied_update.status_code == 403
 
 
 def test_pcp_receives_full_service_order_details(service_orders_client):
@@ -317,7 +299,7 @@ def test_pcp_receives_full_service_order_details(service_orders_client):
     assert details.json == create.json
 
 
-def test_mechanic_gets_general_order_data_but_only_step_three_details(service_orders_client):
+def test_mechanic_gets_order_data_without_budget_details(service_orders_client):
     create = create_service_order_as_admin(
         service_orders_client,
         {
@@ -345,7 +327,7 @@ def test_mechanic_gets_general_order_data_but_only_step_three_details(service_or
     assert details.json["cylinderOptionalItems"] == ["Articulação traseira", "Garfo"]
     assert "serialNumber" not in details.json
     assert details.json["disassemblyNotes"] == "Abrir e registrar os componentes."
-    assert "diagnosis" in details.json
+    assert "diagnosis" not in details.json
 
 
 def test_mechanic_can_save_cylinder_dimensions_in_disassembly(service_orders_client):
@@ -419,14 +401,29 @@ def test_pcp_can_advance_service_order_through_all_stages(service_orders_client)
     assert advanced.json["stage"] == "orcamento"
 
 
-def test_mechanic_can_create_service_order(service_orders_client):
+def test_mechanic_cannot_create_service_order(service_orders_client):
     response = service_orders_client.post(
         "/service-orders",
         headers=login(service_orders_client),
         json=order_payload("20265592"),
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 403
+
+
+def test_mechanic_cannot_delete_service_order(service_orders_client):
+    created = create_service_order_as_admin(
+        service_orders_client,
+        order_payload("20265593"),
+    )
+    assert created.status_code == 201
+
+    response = service_orders_client.delete(
+        "/service-orders/OS-20265593",
+        headers=login(service_orders_client),
+    )
+
+    assert response.status_code == 403
 
 
 def test_pcp_can_update_receiving_and_workshop_data_on_advanced_order(service_orders_client):
