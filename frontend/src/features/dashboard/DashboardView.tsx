@@ -7,6 +7,8 @@ import { StatusTag } from '../../shared/ui/tags';
 import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
 
+const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
 const KPICard = ({ label, value, accent, icon, onClick, active = false, illustrated = false }) => {
   const content = (
     <>
@@ -72,6 +74,10 @@ export const DashboardView = () => {
   const awaitingRepair = services.filter((service) => service.awaitingRepair).length;
   const repairItemsCompleted = services.filter((service) => service.repairItemsCompleted).length;
   const visibleServices = selectedFilter ? services.filter((service) => service[selectedFilter]) : services;
+  const sortedVisibleServices = useMemo(
+    () => [...visibleServices].sort((left, right) => serviceOrderNumberCollator.compare(right.id.replace(/\s+/g, ''), left.id.replace(/\s+/g, ''))),
+    [visibleServices],
+  );
   const selectedFilterLabel = {
     awaitingDisassembly: 'aguardando desmontagem',
     awaitingCustomerApproval: 'aguardando aprovação do cliente',
@@ -167,7 +173,7 @@ export const DashboardView = () => {
                 </tr>
               </thead>
               <tbody>
-                {visibleServices.map((service) => (
+                {sortedVisibleServices.map((service) => (
                   <tr
                     key={service.id}
                     className="cursor-pointer border-t border-rkmborder hover:bg-rkmcard2/40 transition"

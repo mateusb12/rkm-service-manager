@@ -42,7 +42,7 @@ export const mapServiceEntryToDashboardService = (entry, stages = []) => {
     status: entry.status || 'Recebido',
     awaitingDisassembly: Boolean(entry.awaitingDisassembly),
     awaitingCustomerApproval: Boolean(entry.awaitingCustomerApproval),
-    awaitingRepair: Boolean(entry.awaitingRepair),
+    awaitingRepair: Boolean(entry.awaitingRepair) && ['orcamento', 'reparo'].includes(entry.stage),
     repairItemsCompleted: Boolean(entry.repairItemsCompleted),
     priority: entry.urgent ? 'Alta' : 'Média',
     step: stageIndex < 0 ? 1 : stageIndex + 1,

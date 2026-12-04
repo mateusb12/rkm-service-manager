@@ -56,6 +56,36 @@ const getBudgetSnapshot = (entry) =>
     })),
   );
 
+const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
+const getOrderNumberLines = (orderNumber) => {
+  const match = String(orderNumber || '').match(/^(.*?)(\d{4}-\d+)$/);
+  return match ? [match[1], match[2]] : [String(orderNumber || '')];
+};
+
+const getNextOrderNumber = (entries) => {
+  const latest = entries.reduce((currentLatest, entry) => {
+    const match = String(entry.orderNumber || entry.id || '')
+      .replace(/\s+/g, '')
+      .match(/^OS-LD\.TC-(\d{4})-(\d+)$/i);
+    if (!match) return currentLatest;
+
+    const candidate = { year: Number(match[1]), sequence: Number(match[2]) };
+    if (
+      !currentLatest ||
+      candidate.year > currentLatest.year ||
+      (candidate.year === currentLatest.year && candidate.sequence > currentLatest.sequence)
+    ) {
+      return candidate;
+    }
+    return currentLatest;
+  }, null);
+
+  const year = latest?.year || new Date().getFullYear();
+  const sequence = (latest?.sequence || 0) + 1;
+  return `OS-LD.TC-${year}-${String(sequence).padStart(3, '0')}`;
+};
+
 export const ServiceOrderView = ({ user }) => {
   const canCreateOrder = can(user, 'service.create');
   const canEditBudget = can(user, 'service.budget.update');
@@ -66,7 +96,7 @@ export const ServiceOrderView = ({ user }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedOrderNumber = searchParams.get('order');
-  const [form, setForm] = useState(() => createEmptyServiceEntry());
+  const [form, setForm] = useState(() => ({ ...createEmptyServiceEntry(), orderNumber: '' }));
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
   const [entries, setEntries] = useState([]);
   const [stages, setStages] = useState(SERVICE_ENTRY_DEFAULT_STAGES);
@@ -78,6 +108,7 @@ export const ServiceOrderView = ({ user }) => {
   const [openingOrderId, setOpeningOrderId] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const orderNumberEditedRef = useRef(false);
   const persistEntryRef = useRef(null);
   const savedBudgetSnapshotRef = useRef('');
   const requestedOrderOpenedRef = useRef('');
@@ -91,6 +122,10 @@ export const ServiceOrderView = ({ user }) => {
       .then(([loadedEntries, loadedStages]) => {
         if (!active) return;
         setEntries(loadedEntries);
+        setForm((previous) => {
+          if (previous.id || orderNumberEditedRef.current) return previous;
+          return { ...previous, orderNumber: getNextOrderNumber(loadedEntries) };
+        });
         setStages(loadedStages.length > 0 ? loadedStages : SERVICE_ENTRY_DEFAULT_STAGES);
       })
       .catch(() => {
@@ -119,6 +154,7 @@ export const ServiceOrderView = ({ user }) => {
   }, [successMessage]);
 
   const set = (key, value) => {
+    if (key === 'orderNumber') orderNumberEditedRef.current = true;
     setForm((prev) => {
       if (prev.disassemblyTimingVersion && (key === 'cylinderOptionalItems' || key === 'cylinderOptionalItemsOther')) return prev;
       if (key !== 'cylinderOptionalItems') return { ...prev, [key]: value };
@@ -137,7 +173,8 @@ export const ServiceOrderView = ({ user }) => {
   };
 
   const reset = () => {
-    setForm(createEmptyServiceEntry());
+    orderNumberEditedRef.current = false;
+    setForm({ ...createEmptyServiceEntry(), orderNumber: getNextOrderNumber(entries) });
     setInvoiceFileIsExisting(false);
     setStep(0);
     setError('');
@@ -501,6 +538,9 @@ export const ServiceOrderView = ({ user }) => {
   const canShowAdvance = canEditCurrentStep && currentStep.canAdvanceTo !== false;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
+  const sortedEntries = [...entries].sort((left, right) =>
+    serviceOrderNumberCollator.compare((right.orderNumber || right.id).replace(/\s+/g, ''), (left.orderNumber || left.id).replace(/\s+/g, '')),
+  );
 
   useEffect(() => {
     if (!canEditBudget || !form.id || form.stage !== 'orcamento' || step !== budgetStepIndex || !canEditCurrentStep || saving) return undefined;
@@ -607,9 +647,10 @@ export const ServiceOrderView = ({ user }) => {
                     </td>
                   </tr>
                 )}
-                {entries.slice(0, 8).map((entry) => {
+                {sortedEntries.slice(0, 8).map((entry) => {
                   const isSelected = form.id === entry.id;
                   const entryStep = Math.max(0, getServiceEntryStageIndex(stages, entry.stage));
+                  const orderNumberLines = getOrderNumberLines(entry.orderNumber || entry.id);
                   return (
                     <tr
                       key={entry.id}
@@ -628,7 +669,13 @@ export const ServiceOrderView = ({ user }) => {
                       }}
                     >
                       <td>
-                        <strong>{entry.orderNumber}</strong>
+                        <strong>
+                          {orderNumberLines.map((line, index) => (
+                            <span key={`${line}-${index}`} className="block">
+                              {line}
+                            </span>
+                          ))}
+                        </strong>
 
                         {entry.urgent && <span className="service-entry-urgent-tag">URGENTE</span>}
                       </td>
