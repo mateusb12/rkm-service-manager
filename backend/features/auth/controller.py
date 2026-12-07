@@ -47,6 +47,7 @@ from .repository import (
 from .schema import CreateUserSchema, LoginSchema, SchemaError, UpdateUserSchema
 
 
+PCP_UNASSIGNABLE_ROLES = {"admin", "commercial_supervisor", "pcp"}
 AUTH_TRANSPORT_HEADER = "X-Auth-Transport"
 REFRESH_TOKEN_HEADER = "X-Refresh-Token"
 AUTH_BLUEPRINT = Blueprint("auth", __name__, url_prefix="/auth")
@@ -258,6 +259,8 @@ def list_users():
 def list_role_permissions():
     roles = []
     for role in ACCESS_MATRIX_ROLE_KEYS:
+        if g.current_user.role == "pcp" and role in PCP_UNASSIGNABLE_ROLES:
+            continue
         permissions = permissions_for_role(role)
         capabilities = capabilities_for_role(role)
         if permissions is None or capabilities is None:
@@ -280,6 +283,8 @@ def create_user():
         input_data = CreateUserSchema.from_payload(request.get_json(silent=True))
     except SchemaError as error:
         return schema_error_response(error)
+    if g.current_user.role == "pcp" and input_data.role in PCP_UNASSIGNABLE_ROLES:
+        return jsonify({"error": "role_assignment_forbidden"}), 403
     database = session()
     try:
         if user_exists_with_email(database, input_data.email):
@@ -319,6 +324,10 @@ def update_user(user_id: str):
             return jsonify({"error": "user_not_found"}), 404
         changes = dict(input_data.changes)
         target_role = changes.get("role", user.role)
+        if (g.current_user.role == "pcp" and "role" in changes
+                and (target_role in {"admin", "commercial_supervisor"}
+                     or (target_role == "pcp" and user.id != g.current_user.id))):
+            return jsonify({"error": "role_assignment_forbidden"}), 403
         target_bench = changes.get("bench", user.bench)
         if target_role == "mechanic" and not target_bench:
             return jsonify({"error": "validation_failed", "fields": {"bench": "Selecione uma bancada para o mecânico."}}), 400

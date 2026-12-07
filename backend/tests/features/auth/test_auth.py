@@ -90,13 +90,13 @@ def test_auth_contract(auth_client, subtests):
         assert authenticated_response.status_code == 200
         assert len(authenticated_response.json) == 4
 
-    with subtests.test(msg="1.4 gestão de usuários deve exigir users.manage"):
+    with subtests.test(msg="1.4 PCP e admin devem poder gerenciar usuários"):
         pcp_tokens = login(auth_client)
-        denied_response = auth_client.get(
+        pcp_listed_response = auth_client.get(
             "/admin/users",
             headers={"Authorization": f"Bearer {pcp_tokens.json['accessToken']}"},
         )
-        assert denied_response.status_code == 403
+        assert pcp_listed_response.status_code == 200
 
         admin_tokens = login(auth_client, "admin@rkm.com.br")
         admin_headers = {"Authorization": f"Bearer {admin_tokens.json['accessToken']}"}
@@ -261,10 +261,12 @@ def test_role_access_rules_endpoint_returns_backend_profiles(auth_client):
     assert by_key["commercial_supervisor"]["label"] == "Supervisor Comercial"
     assert by_key["commercial_supervisor"]["permissions"] == by_key["admin"]["permissions"]
     assert by_key["commercial_supervisor"]["capabilities"] == by_key["admin"]["capabilities"]
-    for role_key in ("mechanic", "workshop_supervisor", "pcp", "commercial"):
+    for role_key in ("mechanic", "workshop_supervisor", "commercial"):
         assert "*" not in by_key[role_key]["permissions"]
         assert "users.manage" not in by_key[role_key]["permissions"]
         assert "ui.users" not in by_key[role_key]["capabilities"]
+    assert "users.manage" in by_key["pcp"]["permissions"]
+    assert "ui.users" in by_key["pcp"]["capabilities"]
     assert "service.create" not in by_key["mechanic"]["permissions"]
     assert "clients.manage" not in by_key["commercial"]["permissions"]
     assert "service.delete" not in by_key["mechanic"]["permissions"]
