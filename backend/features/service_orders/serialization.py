@@ -145,10 +145,7 @@ def serialize_service_order_summary(order: ServiceOrder) -> dict[str, Any]:
         "status": order.status,
         "stage": stage.value,
         "stageLabel": STAGE_LABELS[stage],
-        "awaitingDisassembly": (
-            stage == ServiceOrderStage.DESMONTAGEM
-            and not payload.get("disassemblyTimingVersion")
-        ),
+        "awaitingDisassembly": stage == ServiceOrderStage.DESMONTAGEM,
         "awaitingCustomerApproval": (
             stage == ServiceOrderStage.ORCAMENTO
             and payload.get("approvalStatus", "Pendente") == "Pendente"
