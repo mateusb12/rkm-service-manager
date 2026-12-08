@@ -119,7 +119,7 @@ export const ServiceOrderBudgetStep = ({
                         )}
                         <td>
                           <div className="flex items-center gap-2">
-                            <div className="whitespace-nowrap">{getDisassemblySolutionLines(item)[lineIndex] || '—'}</div>
+                            <div className="min-w-0 whitespace-normal break-words">{getDisassemblySolutionLines(item)[lineIndex] || '—'}</div>
                             {!readOnly && getDisassemblySolutionLines(item)[lineIndex] && getDisassemblySolutionLines(item)[lineIndex] !== '—' && (
                               <button
                                 type="button"
