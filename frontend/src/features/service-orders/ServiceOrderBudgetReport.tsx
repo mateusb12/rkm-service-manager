@@ -19,7 +19,6 @@ const dateTime = (value) => {
 
 const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
   const orderNumber = normalizeOrderNumber(form.orderNumber);
-  // Uma linha por item de orçamento; componente/situação/justificativa mesclados (rowspan) quando há várias (ex.: Vedação).
   const budgetCells = (row) =>
     row?.budgetItem
       ? `<td>${esc(row.budgetItem)}</td><td class="num">${show(row.budgetQuantity, row.budgetUnit ? ' ' + esc(row.budgetUnit) : '')}</td>
@@ -29,12 +28,13 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
   const checklistRows = (form.disassemblyChecklist || [])
     .map((item) => {
       const lines = rows.filter((row) => row.component === item.component);
-      const [first, ...rest] = lines.length ? lines : [null];
-      const span = rest.length ? ` rowspan="${rest.length + 1}"` : '';
-      const solution = getDisassemblySolutionLines(item).join('\n');
-      return `<tr><td${span}>${esc(item.component)}</td><td${span}>${show(item.status)}</td><td class="notes"${span}>${show(solution)}</td>${budgetCells(first)}</tr>${rest
-        .map((row) => `<tr>${budgetCells(row)}</tr>`)
-        .join('')}`;
+      const solutions = getDisassemblySolutionLines(item);
+      const rowCount = Math.max(lines.length, solutions.length, 1);
+      const span = rowCount > 1 ? ` rowspan="${rowCount}"` : '';
+      return Array.from({ length: rowCount }, (_, index) => {
+        const leadingCells = index === 0 ? `<td${span}>${esc(item.component)}</td><td${span}>${show(item.status)}</td>` : '';
+        return `<tr>${leadingCells}<td class="notes">${show(solutions[index])}</td>${budgetCells(lines[index])}</tr>`;
+      }).join('');
     })
     .join('');
 
