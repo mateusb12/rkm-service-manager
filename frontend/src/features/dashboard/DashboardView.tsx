@@ -1,12 +1,9 @@
 // @ts-nocheck
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
-import { mapServiceEntryToDashboardService } from './model';
-import { StatusTag } from '../../shared/ui/tags';
-import { RainbowBadge } from '../../shared/ui/RainbowBadge';
-
-const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+import { getCachedServiceEntries, getCachedServiceEntryStages, loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
+import { mapServiceEntryToOperationalService } from '../service-orders/operational-model';
+import { OperationalServicesTable } from '../service-orders/OperationalServicesTable';
 
 const KPICard = ({ label, value, accent, icon, onClick, active = false, illustrated = false }) => {
   const content = (
@@ -37,9 +34,9 @@ const KPICard = ({ label, value, accent, icon, onClick, active = false, illustra
 
 export const DashboardView = () => {
   const navigate = useNavigate();
-  const [entries, setEntries] = useState([]);
-  const [stages, setStages] = useState([]);
-  const [loadingEntries, setLoadingEntries] = useState(true);
+  const [entries, setEntries] = useState(() => getCachedServiceEntries() || []);
+  const [stages, setStages] = useState(() => getCachedServiceEntryStages() || []);
+  const [loadingEntries, setLoadingEntries] = useState(() => !getCachedServiceEntries());
   const [selectedFilter, setSelectedFilter] = useState(null);
 
   useEffect(() => {
@@ -52,7 +49,7 @@ export const DashboardView = () => {
           setStages(loadedStages);
         })
         .catch(() => {
-          if (active) setEntries([]);
+          if (active && !getCachedServiceEntries()) setEntries([]);
         })
         .finally(() => {
           if (active) setLoadingEntries(false);
@@ -66,16 +63,12 @@ export const DashboardView = () => {
     };
   }, []);
 
-  const services = useMemo(() => entries.map((entry) => mapServiceEntryToDashboardService(entry, stages)), [entries, stages]);
+  const services = useMemo(() => entries.map((entry) => mapServiceEntryToOperationalService(entry, stages)), [entries, stages]);
   const awaitingDisassembly = services.filter((service) => service.awaitingDisassembly).length;
   const awaitingCustomerApproval = services.filter((service) => service.awaitingCustomerApproval).length;
   const awaitingRepair = services.filter((service) => service.awaitingRepair).length;
   const repairItemsCompleted = services.filter((service) => service.repairItemsCompleted).length;
   const visibleServices = selectedFilter ? services.filter((service) => service[selectedFilter]) : services;
-  const sortedVisibleServices = useMemo(
-    () => [...visibleServices].sort((left, right) => serviceOrderNumberCollator.compare(right.id.replace(/\s+/g, ''), left.id.replace(/\s+/g, ''))),
-    [visibleServices],
-  );
   const selectedFilterLabel = {
     awaitingDisassembly: 'aguardando desmontagem',
     awaitingCustomerApproval: 'aguardando aprovação do cliente',
@@ -134,87 +127,16 @@ export const DashboardView = () => {
               : `${services.length} OS cadastrada${services.length === 1 ? '' : 's'}`}
           </span>
         </div>
-        {loadingEntries ? (
-          <div className="px-5 py-10 text-center text-sm text-slate-500">Carregando OS...</div>
-        ) : visibleServices.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-slate-500">
-            {services.length === 0
+        <OperationalServicesTable
+          services={visibleServices}
+          loading={loadingEntries}
+          onOpen={(service) => navigate(`/receiving?order=${encodeURIComponent(service.id)}`)}
+          emptyMessage={
+            services.length === 0
               ? 'Nenhuma OS cadastrada ainda. Crie uma ordem de serviço para acompanhar o andamento aqui.'
-              : `Nenhuma OS ${selectedFilterLabel}.`}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="dashboard-services-table w-full table-fixed text-sm">
-              <thead>
-                <tr className="text-slate-400 text-xs uppercase tracking-wide">
-                  {[
-                    { label: 'OS / Laudo', className: 'dashboard-order-column' },
-                    { label: 'Cliente', className: 'dashboard-client-column' },
-                    { label: 'Equipamento', className: 'dashboard-equipment-column' },
-                    { label: 'Vendedor', className: 'dashboard-seller-column' },
-                    { label: 'Data', className: 'dashboard-date-column' },
-                    { label: 'Idade', className: 'dashboard-age-column' },
-                    { label: 'Etapa', className: 'dashboard-stage-column' },
-                    { label: 'Status', className: 'dashboard-status-column' },
-                  ].map(({ label, className }) => (
-                    <th key={label} className={`text-left font-medium px-5 py-3 ${className}`}>
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sortedVisibleServices.map((service) => (
-                  <tr
-                    key={service.id}
-                    className="cursor-pointer border-t border-rkmborder hover:bg-rkmcard2/40 transition"
-                    tabIndex={0}
-                    aria-label={`Abrir OS ${service.id}`}
-                    onClick={() => navigate(`/receiving?order=${encodeURIComponent(service.id)}`)}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      navigate(`/receiving?order=${encodeURIComponent(service.id)}`);
-                    }}
-                  >
-                    <td className="px-5 py-3 font-medium text-slate-100">{service.id}</td>
-                    <td className="px-5 py-3 text-slate-300">
-                      <RainbowBadge colorKey={service.client} className="dashboard-client-badge">
-                        {service.client}
-                      </RainbowBadge>
-                    </td>
-                    <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
-                      {service.equipment}
-                    </td>
-                    <td className="px-5 py-3 text-slate-300 dashboard-seller-cell" title={service.seller}>
-                      {service.seller}
-                    </td>
-                    <td className="px-5 py-3 text-slate-400">{service.date}</td>
-                    <td className="px-5 py-3 text-slate-400">{service.age}</td>
-                    <td className="px-5 py-3">
-                      <div
-                        className="dashboard-mini-stepper"
-                        role="img"
-                        aria-label={`Etapa ${service.step} de ${service.stepTotal}: ${service.stageLabel}`}
-                      >
-                        {Array.from({ length: service.stepTotal }, (_, index) => (
-                          <span
-                            key={index}
-                            className={`dashboard-mini-stepper-dot${index + 1 < service.step ? ' is-complete' : ''}${index + 1 === service.step ? ` is-current is-current-step-${service.step}` : ''}`}
-                            title={service.stageLabels[index] || `Etapa ${index + 1}`}
-                          />
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      <StatusTag status={service.status} className="table-tag table-status" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              : `Nenhuma OS ${selectedFilterLabel}.`
+          }
+        />
       </div>
     </div>
   );

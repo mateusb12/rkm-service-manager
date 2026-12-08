@@ -109,7 +109,7 @@ export const planLizyPopulation = (existingEntries = []) => {
 };
 
 export const populateLizyServiceEntries = async () => {
-  const existingEntries = await loadServiceEntries();
+  const existingEntries = await loadServiceEntries({ forceRefresh: true });
 
   const plan = planLizyPopulation(existingEntries);
 
@@ -144,7 +144,7 @@ export const populateLizyServiceEntries = async () => {
 };
 
 export const overwriteLizyServiceEntries = async () => {
-  const existingEntries = await loadServiceEntries();
+  const existingEntries = await loadServiceEntries({ forceRefresh: true });
   const existingById = new Map(existingEntries.map((entry) => [orderIdentity(entry.orderNumber || entry.id), entry]));
   const timestamp = new Date().toISOString();
   const sourceIds = new Set();
@@ -209,7 +209,7 @@ export const overwriteLizyServiceEntries = async () => {
 };
 
 export const deleteLizyServiceEntries = async () => {
-  const existingEntries = await loadServiceEntries();
+  const existingEntries = await loadServiceEntries({ forceRefresh: true });
   const lizyEntries = existingEntries.filter(isLizyEntry);
   await Promise.all(lizyEntries.map((entry) => deleteServiceEntry(entry)));
   const persisted = true;

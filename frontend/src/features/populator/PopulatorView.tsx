@@ -23,7 +23,7 @@ export const PopulatorView = () => {
   const [lastResult, setLastResult] = useState(null);
 
   const refresh = async () => {
-    const entries = await loadServiceEntries();
+    const entries = await loadServiceEntries({ forceRefresh: true });
     setPlan(planLizyPopulation(entries));
   };
 

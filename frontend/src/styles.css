@@ -3769,26 +3769,6 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   overflow: hidden;
 }
 
-.service-entry-history-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--rkm-border, #1e3550);
-}
-
-.service-entry-count {
-  min-width: 28px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.12);
-  color: #93c5fd;
-  font-size: var(--font-xs);
-  font-weight: 700;
-  text-align: center;
-}
-
 .service-entry-empty {
   padding: 30px 20px;
   color: #64748b;
@@ -3845,30 +3825,6 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   width: 28px;
   height: 28px;
   border-radius: 999px;
-}
-
-.service-entry-skeleton-table {
-  padding: 8px 16px 16px;
-}
-.service-entry-skeleton-table-head {
-  width: 92%;
-  height: 10px;
-  margin: 8px 0 18px;
-}
-.service-entry-skeleton-table-row {
-  display: grid;
-  grid-template-columns: 0.8fr 1.2fr 1.8fr 0.9fr 0.7fr;
-  gap: 28px;
-  align-items: center;
-  min-height: 58px;
-  border-top: 1px solid rgba(51, 65, 85, 0.3);
-}
-.service-entry-skeleton-table-row .service-entry-skeleton {
-  width: 100%;
-  height: 12px;
-}
-.service-entry-skeleton-table-row .service-entry-skeleton-wide {
-  width: 82%;
 }
 
 .service-entry-skeleton-stepper {
@@ -4431,7 +4387,6 @@ html:not(.dark) .app-shell .service-entry-order-type.is-active {
 .service-entry-page .service-entry-photo-item strong,
 .service-entry-page .service-entry-photo-item button,
 .service-entry-page .service-entry-success span,
-.service-entry-page .service-entry-count,
 .service-entry-page .service-entry-table th,
 .service-entry-page .service-entry-table strong,
 .service-entry-page .service-entry-table small,
@@ -4467,20 +4422,15 @@ html:not(.dark) .app-shell .service-entry-order-type.is-active {
   font-size: var(--font-base);
 }
 
-.service-entry-page .service-entry-order-type,
-.service-entry-page .service-entry-history-head .font-semibold {
+.service-entry-page .service-entry-order-type {
   font-size: var(--font-sm);
-}
-
-.service-entry-page .service-entry-history-head .text-slate-500 {
-  font-size: var(--font-xs);
 }
 
 .service-entry-page .service-entry-photo-label {
   font-weight: 650;
 }
 
-.service-entry-page .service-entry-table tbody tr.is-selected {
+.service-entry-page .dashboard-services-table tbody tr.is-selected {
   background: rgba(59, 130, 246, 0.12);
   box-shadow: inset 3px 0 #60a5fa;
 }

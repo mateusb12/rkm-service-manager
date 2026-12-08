@@ -1,9 +1,9 @@
 // @ts-nocheck
 import { formatDateLabel } from '../../shared/utils/date';
 
-export const formatDashboardDate = formatDateLabel;
+export const formatOperationalDate = formatDateLabel;
 
-export const formatDashboardAge = (value) => {
+export const formatOperationalAge = (value) => {
   if (!value) return '—';
 
   const source = String(value);
@@ -27,18 +27,19 @@ export const formatDashboardAge = (value) => {
   return `${days}d`;
 };
 
-export const mapServiceEntryToDashboardService = (entry, stages = []) => {
+export const mapServiceEntryToOperationalService = (entry, stages = []) => {
   const stageIndex = stages.findIndex((stage) => stage.id === entry.stage);
   const currentStage = stageIndex < 0 ? null : stages[stageIndex];
 
   return {
+    entryId: entry.id,
     id: entry.orderNumber || entry.id,
     client: entry.client || 'Cliente não informado',
     equipment: entry.equipment || 'Equipamento não informado',
     seller: entry.seller || '—',
     tech: entry.serviceResponsible || entry.expertTechnician || entry.disassemblyOperator || 'Não atribuído',
-    date: formatDashboardDate(entry.updatedAt || entry.openingDate),
-    age: formatDashboardAge(entry.openingDate || entry.createdAt),
+    date: formatOperationalDate(entry.updatedAt || entry.openingDate),
+    age: formatOperationalAge(entry.openingDate || entry.createdAt),
     status: entry.status || 'Recebido',
     awaitingDisassembly: Boolean(entry.awaitingDisassembly),
     awaitingCustomerApproval: Boolean(entry.awaitingCustomerApproval),

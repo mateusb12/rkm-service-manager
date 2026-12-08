@@ -13,6 +13,72 @@ const CYLINDER_FIELDS = [
   'cylinderOptionalItemsOther',
 ];
 
+const SERVICE_ORDER_CACHE_TTL_MS = 30_000;
+
+const createRequestCache = (ttlMs) => {
+  let value;
+  let fetchedAt = 0;
+  let pending;
+  let scope;
+  let version = 0;
+
+  const activeScope = () => {
+    try {
+      return JSON.parse(window.sessionStorage.getItem('rkm-auth-tokens') || '{}').user?.id || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const syncScope = () => {
+    const nextScope = activeScope();
+    if (scope === nextScope) return;
+    scope = nextScope;
+    value = undefined;
+    fetchedAt = 0;
+    pending = undefined;
+    version += 1;
+  };
+
+  return {
+    get() {
+      syncScope();
+      return value;
+    },
+    load(fetchValue) {
+      syncScope();
+      if (value !== undefined && Date.now() - fetchedAt < ttlMs) return Promise.resolve(value);
+      if (pending) return pending;
+
+      const requestVersion = version;
+      const request = Promise.resolve()
+        .then(fetchValue)
+        .then((nextValue) => {
+          if (version === requestVersion) {
+            value = nextValue;
+            fetchedAt = Date.now();
+          }
+          return nextValue;
+        })
+        .finally(() => {
+          if (pending === request) pending = undefined;
+        });
+      pending = request;
+      return request;
+    },
+    invalidate() {
+      syncScope();
+      value = undefined;
+      fetchedAt = 0;
+      pending = undefined;
+      version += 1;
+    },
+  };
+};
+
+const serviceEntriesCache = createRequestCache(SERVICE_ORDER_CACHE_TTL_MS);
+const serviceEntryStagesCache = createRequestCache(SERVICE_ORDER_CACHE_TTL_MS);
+
 const normalizeServiceEntryPayload = (entry) => {
   const { availableThroughStage, ...payload } = entry;
 
@@ -32,19 +98,27 @@ const normalizeServiceEntryPayload = (entry) => {
  * backend API. Database persistence belongs to the backend repository.
  */
 
-export const loadServiceEntries = async () => {
-  const response = await apiRequest('/service-orders');
-  if (!response.ok) throw new Error('service_orders_query_failed');
-  const parsed = await response.json();
-  return Array.isArray(parsed) ? parsed : [];
+export const getCachedServiceEntries = () => serviceEntriesCache.get();
+
+export const loadServiceEntries = ({ forceRefresh = false } = {}) => {
+  if (forceRefresh) serviceEntriesCache.invalidate();
+  return serviceEntriesCache.load(async () => {
+    const response = await apiRequest('/service-orders');
+    if (!response.ok) throw new Error('service_orders_query_failed');
+    const parsed = await response.json();
+    return Array.isArray(parsed) ? parsed : [];
+  });
 };
 
-export const loadServiceEntryStages = async () => {
-  const response = await apiRequest('/service-orders/stages');
-  if (!response.ok) throw new Error('service_order_stages_query_failed');
-  const parsed = await response.json();
-  return Array.isArray(parsed) ? parsed : [];
-};
+export const getCachedServiceEntryStages = () => serviceEntryStagesCache.get();
+
+export const loadServiceEntryStages = () =>
+  serviceEntryStagesCache.load(async () => {
+    const response = await apiRequest('/service-orders/stages');
+    if (!response.ok) throw new Error('service_order_stages_query_failed');
+    const parsed = await response.json();
+    return Array.isArray(parsed) ? parsed : [];
+  });
 
 export const getServiceEntry = async (id) => {
   const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}`);
@@ -66,7 +140,9 @@ export const saveServiceEntry = async (entry, update = Boolean(entry.id)) => {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error || (response.status === 409 ? 'service_order_conflict' : 'service_order_save_failed'));
   }
-  return response.json();
+  const savedEntry = await response.json();
+  serviceEntriesCache.invalidate();
+  return savedEntry;
 };
 
 export const saveServiceEntries = async (entries) => {
@@ -81,4 +157,5 @@ export const deleteServiceEntry = async (entry) => {
     method: 'DELETE',
   });
   if (!response.ok) throw new Error('service_order_delete_failed');
+  serviceEntriesCache.invalidate();
 };

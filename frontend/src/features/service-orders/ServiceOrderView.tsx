@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { ArrowLeft, ArrowRight, Check, Plus, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Save } from 'lucide-react';
 import { ReadinessButton } from '../../shared/ui/ReadinessButton';
 import { getReadiness } from '../../shared/validation/readiness';
 
@@ -18,16 +18,23 @@ import {
   SERVICE_ENTRY_DEFAULT_STAGES,
   SERVICE_ENTRY_STAGE_RESPONSIBILITIES,
 } from './model';
-import { getServiceEntry, loadServiceEntries, loadServiceEntryStages, saveServiceEntry } from './service';
+import {
+  getCachedServiceEntries,
+  getCachedServiceEntryStages,
+  getServiceEntry,
+  loadServiceEntries,
+  loadServiceEntryStages,
+  saveServiceEntry,
+} from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
 import { createDemoServiceEntry } from './demo-fixture';
 import { ServiceOrderStepNavigator } from './ServiceOrderStepNavigator';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
-import { formatLongDateBR } from '../../shared/utils/date';
 import { deleteFile, fetchFile, uploadFile } from '../files/service';
 import { ServiceEntrySection } from './stages/common';
-import { SERVICE_ENTRY_ORDER_TYPE_ICONS } from './stages/constants';
+import { mapServiceEntryToOperationalService } from './operational-model';
+import { OperationalServicesTable } from './OperationalServicesTable';
 import { ServiceOrderReceptionStep } from './stages/ReceptionStep';
 import { ServiceOrderIdentificationStep } from './stages/IdentificationStep';
 import { ServiceOrderDisassemblyStep } from './stages/DisassemblyStep';
@@ -54,13 +61,6 @@ const getBudgetSnapshot = (entry) =>
       budgetItems: item.budgetItems,
     })),
   );
-
-const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
-
-const getOrderNumberLines = (orderNumber) => {
-  const match = String(orderNumber || '').match(/^(.*?)(\d{4}-\d+)$/);
-  return match ? [match[1], match[2]] : [String(orderNumber || '')];
-};
 
 const getNextOrderNumber = (entries) => {
   const latest = entries.reduce((currentLatest, entry) => {
@@ -97,9 +97,9 @@ export const ServiceOrderView = ({ user }) => {
   const requestedOrderNumber = searchParams.get('order');
   const [form, setForm] = useState(() => ({ ...createEmptyServiceEntry(), orderNumber: '' }));
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
-  const [entries, setEntries] = useState([]);
-  const [stages, setStages] = useState(SERVICE_ENTRY_DEFAULT_STAGES);
-  const [loadingEntries, setLoadingEntries] = useState(true);
+  const [entries, setEntries] = useState(() => getCachedServiceEntries() || []);
+  const [stages, setStages] = useState(() => getCachedServiceEntryStages() || SERVICE_ENTRY_DEFAULT_STAGES);
+  const [loadingEntries, setLoadingEntries] = useState(() => !getCachedServiceEntries());
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [highlightMissingStock, setHighlightMissingStock] = useState(false);
@@ -116,7 +116,7 @@ export const ServiceOrderView = ({ user }) => {
 
   useEffect(() => {
     let active = true;
-    setLoadingEntries(true);
+    setLoadingEntries(!getCachedServiceEntries());
     Promise.all([loadServiceEntries(), loadServiceEntryStages()])
       .then(([loadedEntries, loadedStages]) => {
         if (!active) return;
@@ -537,9 +537,7 @@ export const ServiceOrderView = ({ user }) => {
   const canShowAdvance = canEditCurrentStep && currentStep.canAdvanceTo !== false;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
-  const sortedEntries = [...entries].sort((left, right) =>
-    serviceOrderNumberCollator.compare((right.orderNumber || right.id).replace(/\s+/g, ''), (left.orderNumber || left.id).replace(/\s+/g, '')),
-  );
+  const operationalServices = entries.map((entry) => mapServiceEntryToOperationalService(entry, stages));
 
   useEffect(() => {
     if (!canEditBudget || !form.id || form.stage !== 'orcamento' || step !== budgetStepIndex || !canEditCurrentStep || saving) return undefined;
@@ -593,216 +591,88 @@ export const ServiceOrderView = ({ user }) => {
       </div>
 
       <section className="rkm-card service-entry-history">
-        <div className="service-entry-history-head">
-          <div>
-            <div className="text-sm font-semibold">Ordens em acompanhamento</div>
-
-            <div className="text-xs text-slate-500 mt-1">Registros criados nesta demonstração.</div>
-          </div>
-
-          <span className="service-entry-count">{entries.length}</span>
+        <div className="dashboard-section-header px-5 py-3.5 border-b border-rkmborder flex items-center gap-2 flex-wrap">
+          <span className="sec-bullet" />
+          <div className="dashboard-section-title text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
+          <span className="dashboard-section-count text-xs text-slate-500">
+            {entries.length} OS cadastrada{entries.length === 1 ? '' : 's'}
+          </span>
         </div>
-
-        {loadingEntries ? (
-          <div className="service-entry-skeleton-table" aria-label="Carregando ordens de serviço">
-            <div className="service-entry-skeleton service-entry-skeleton-table-head" />
-            {[1, 2].map((row) => (
-              <div className="service-entry-skeleton-table-row" key={row}>
-                <div className="service-entry-skeleton" />
-                <div className="service-entry-skeleton" />
-                <div className="service-entry-skeleton service-entry-skeleton-wide" />
-                <div className="service-entry-skeleton" />
-                <div className="service-entry-skeleton" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="service-entry-table">
-              <thead>
-                <tr>
-                  <th>OS</th>
-                  <th>Cliente</th>
-                  <th>Equipamento</th>
-                  <th>Criação</th>
-                  <th>Vendedor</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {entries.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="service-entry-empty-cell">
-                      Nenhuma ordem criada ainda.
-                    </td>
-                  </tr>
-                )}
-                {sortedEntries.slice(0, 8).map((entry) => {
-                  const isSelected = form.id === entry.id;
-                  const entryStep = Math.max(0, getServiceEntryStageIndex(stages, entry.stage));
-                  const orderNumberLines = getOrderNumberLines(entry.orderNumber || entry.id);
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={isSelected ? 'is-selected' : ''}
-                      tabIndex={0}
-                      aria-current={isSelected ? 'true' : undefined}
-                      onClick={() => {
-                        if (!isSelected) openEntry(entry);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          if (!isSelected) openEntry(entry);
-                        }
-                      }}
-                    >
-                      <td>
-                        <strong>
-                          {orderNumberLines.map((line, index) => (
-                            <span key={`${line}-${index}`} className="block">
-                              {line}
-                            </span>
-                          ))}
-                        </strong>
-
-                        {entry.urgent && <span className="service-entry-urgent-tag">URGENTE</span>}
-                      </td>
-
-                      <td>{entry.client}</td>
-
-                      <td>
-                        <div className="service-entry-equipment-cell">
-                          {SERVICE_ENTRY_ORDER_TYPE_ICONS[entry.orderType] && (
-                            <img src={SERVICE_ENTRY_ORDER_TYPE_ICONS[entry.orderType]} alt="" aria-hidden="true" />
-                          )}
-                          <div>
-                            <div>{entry.equipment || 'A identificar'}</div>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="service-entry-creation-cell">
-                        <span className="tag tag-slate">
-                          <span className="text-center">{entry.createdBy?.name || '—'}</span>
-                        </span>
-                        <small className="service-entry-creation-date">{formatLongDateBR(entry.createdAt)}</small>
-                      </td>
-
-                      <td>{entry.seller || '—'}</td>
-
-                      <td className="service-entry-status-cell">
-                        <span className={`tag ${entry.status === 'Bloqueado por segurança' ? 'tag-red' : 'tag-blue'}`}>
-                          {entry.status || 'Recebido'}
-                        </span>
-                        <small className="service-entry-stage-count text-center">
-                          {entryStep + 1}/{stages.length}
-                        </small>
-                      </td>
-                      <td>
-                        {isBudgetOnlyUser ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost service-entry-open"
-                            disabled={openingOrderId === entry.id}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openEntry(entry);
-                            }}
-                          >
-                            {openingOrderId === entry.id ? 'Abrindo…' : isSelected ? 'Aberta' : 'Abrir OS'}
-                          </button>
-                        ) : (
-                          <div className="service-entry-open-actions">
-                            <button
-                              type="button"
-                              className="btn btn-ghost service-entry-open"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openEntry(entry);
-                              }}
-                              aria-pressed={isSelected}
-                              disabled={isSelected}
-                            >
-                              {isSelected ? 'Selecionada' : 'Abrir OS'}
-                            </button>
-                            {isSelected && (
-                              <button
-                                type="button"
-                                className="service-entry-deselect"
-                                aria-label={`Desselecionar OS ${entry.orderNumber}`}
-                                title="Desselecionar OS"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  reset();
-                                }}
-                              >
-                                ×
-                              </button>
-                            )}
-                            {canEditAssignedOrders && (
-                              <button
-                                type="button"
-                                className="service-entry-delete w-9 h-9 !p-0 inline-flex items-center justify-center"
-                                aria-label={`Excluir OS ${entry.orderNumber}`}
-                                title={`Excluir OS ${entry.orderNumber}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  navigate(`/delete/${encodeURIComponent(entry.id)}`);
-                                }}
-                              >
-                                <svg
-                                  width="16"
-                                  height="16"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="1.8"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M3 6h18" />
-                                  <path d="M8 6V4h8v2" />
-                                  <path d="M7 6l1 14h8l1-14" />
-                                  <path d="M10 10v6" />
-                                  <path d="M14 10v6" />
-                                </svg>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {canCreateOrder && (
-                  <tr
-                    className="service-entry-add-row"
-                    tabIndex={0}
+        <OperationalServicesTable
+          services={operationalServices}
+          loading={loadingEntries}
+          selectedId={form.id}
+          onOpen={(service) => {
+            const entry = entries.find((item) => item.id === service.entryId);
+            if (entry && entry.id !== form.id) openEntry(entry);
+          }}
+          onCreate={canCreateOrder ? reset : undefined}
+          renderActions={(service) => {
+            const entry = entries.find((item) => item.id === service.entryId);
+            if (!entry) return null;
+            const isSelected = form.id === entry.id;
+            return isBudgetOnlyUser ? (
+              <button
+                type="button"
+                className="btn btn-ghost service-entry-open"
+                disabled={openingOrderId === entry.id}
+                onClick={() => openEntry(entry)}
+              >
+                {openingOrderId === entry.id ? 'Abrindo…' : isSelected ? 'Aberta' : 'Abrir OS'}
+              </button>
+            ) : (
+              <div className="service-entry-open-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost service-entry-open"
+                  onClick={() => openEntry(entry)}
+                  aria-pressed={isSelected}
+                  disabled={isSelected}
+                >
+                  {isSelected ? 'Selecionada' : 'Abrir OS'}
+                </button>
+                {isSelected && (
+                  <button
+                    type="button"
+                    className="service-entry-deselect"
+                    aria-label={`Desselecionar OS ${entry.orderNumber}`}
+                    title="Desselecionar OS"
                     onClick={reset}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        reset();
-                      }
-                    }}
                   >
-                    <td colSpan={7}>
-                      <span className="service-entry-add-label">
-                        <Plus size={16} aria-hidden="true" />
-                        Adicionar nova OS
-                      </span>
-                    </td>
-                  </tr>
+                    ×
+                  </button>
                 )}
-              </tbody>
-            </table>
-          </div>
-        )}
+                {canEditAssignedOrders && (
+                  <button
+                    type="button"
+                    className="service-entry-delete w-9 h-9 !p-0 inline-flex items-center justify-center"
+                    aria-label={`Excluir OS ${entry.orderNumber}`}
+                    title={`Excluir OS ${entry.orderNumber}`}
+                    onClick={() => navigate(`/delete/${encodeURIComponent(entry.id)}`)}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="M7 6l1 14h8l1-14" />
+                      <path d="M10 10v6" />
+                      <path d="M14 10v6" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            );
+          }}
+        />
       </section>
 
       {error && (
