@@ -23,7 +23,6 @@ import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
 import { createDemoServiceEntry } from './demo-fixture';
 import { ServiceOrderStepNavigator } from './ServiceOrderStepNavigator';
-import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
 import { formatLongDateBR } from '../../shared/utils/date';
 import { deleteFile, fetchFile, uploadFile } from '../files/service';
@@ -564,13 +563,6 @@ export const ServiceOrderView = ({ user }) => {
 
   return (
     <div className="p-4 md:p-6 space-y-5 service-entry-page">
-      {showDevGuides && (
-        <LizyReferenceCard
-          source="Serviços → Ordens de serviço"
-          detail="Fluxo operacional da chegada à expedição; fotos e registros ficam salvos no sistema."
-        />
-      )}
-
       <div className="service-entry-hero rkm-card">
         <div className="flex-1 min-w-0">
           <div className="service-entry-kicker">Ciclo operacional · Entrada</div>

@@ -30,15 +30,6 @@ export const OperationalPlaceholder = ({ item }) => {
           React.createElement('span', { className: `sidebar-progress sidebar-progress-${item.status}` }, SIDEBAR_STATUS_LABEL[item.status]),
       ),
 
-      showDevGuides &&
-        item.source &&
-        React.createElement(
-          'div',
-          { className: 'rkm-card-2 p-4' },
-          React.createElement('div', { className: 'text-xs uppercase tracking-wide text-slate-500 mb-1' }, 'Referência atual na Lizy'),
-          React.createElement('div', { className: 'text-sm font-medium text-slate-200' }, item.source),
-        ),
-
       React.createElement(
         'div',
         { className: 'text-xs text-slate-500' },

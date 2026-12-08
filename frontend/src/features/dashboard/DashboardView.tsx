@@ -4,8 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
 import { mapServiceEntryToDashboardService } from './model';
 import { StatusTag } from '../../shared/ui/tags';
-import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
-import { useLocalDevelopment } from '../../shared/dev/local-development';
 import { RainbowBadge } from '../../shared/ui/RainbowBadge';
 
 const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
@@ -39,7 +37,6 @@ const KPICard = ({ label, value, accent, icon, onClick, active = false, illustra
 
 export const DashboardView = () => {
   const navigate = useNavigate();
-  const showDevGuides = useLocalDevelopment();
   const [entries, setEntries] = useState([]);
   const [stages, setStages] = useState([]);
   const [loadingEntries, setLoadingEntries] = useState(true);
@@ -88,13 +85,6 @@ export const DashboardView = () => {
 
   return (
     <div className="p-4 md:p-6 space-y-6">
-      {showDevGuides && (
-        <LizyReferenceCard
-          source="Serviços → Desmontagem"
-          detail="Referência para visão geral das OS, status, técnico responsável e andamento operacional."
-        />
-      )}
-
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <KPICard
           label="Aguardando desmontagem"
