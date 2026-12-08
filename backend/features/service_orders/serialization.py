@@ -163,8 +163,9 @@ def serialize_service_order_summary(order: ServiceOrder) -> dict[str, Any]:
 def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
     payload = _build_service_order_payload(order)
     stage = get_service_order_stage(order)
+    summary = serialize_service_order_summary(order)
     result = {
-        **serialize_service_order_summary(order),
+        **summary,
         "createdAt": _utc_iso(order.created_at),
     }
     if role == "pcp":
@@ -181,6 +182,8 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
     # Keep the existing flat response for roles that can inspect the full OS.
     if role == "admin":
         result.update(payload)
+        # Older payloads may contain stale dashboard metrics. Keep the values
+        # derived from the current stage and workflow data in the summary.
         result.update(
             {
                 "id": order.id,
@@ -188,6 +191,10 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
                 "status": order.status,
                 "stage": stage.value,
                 "stageLabel": STAGE_LABELS[stage],
+                "awaitingDisassembly": summary["awaitingDisassembly"],
+                "awaitingCustomerApproval": summary["awaitingCustomerApproval"],
+                "awaitingRepair": summary["awaitingRepair"],
+                "repairItemsCompleted": summary["repairItemsCompleted"],
                 "createdAt": _utc_iso(order.created_at),
                 "updatedAt": _utc_iso(order.updated_at),
             }

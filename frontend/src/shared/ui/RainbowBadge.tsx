@@ -15,13 +15,16 @@ function colorIndex(value: string): number {
 type RainbowBadgeProps = {
   children: React.ReactNode;
   colorKey?: string;
+  className?: string;
 };
 
-export function RainbowBadge({ children, colorKey }: RainbowBadgeProps) {
+export function RainbowBadge({ children, colorKey, className = '' }: RainbowBadgeProps) {
   const key = colorKey ?? String(children);
 
   return (
-    <span className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-medium ${BADGE_COLORS[colorIndex(key)]}`}>
+    <span
+      className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-medium ${BADGE_COLORS[colorIndex(key)]} ${className}`}
+    >
       <span className="truncate">{children}</span>
     </span>
   );

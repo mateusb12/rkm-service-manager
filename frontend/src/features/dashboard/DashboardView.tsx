@@ -6,6 +6,7 @@ import { mapServiceEntryToDashboardService } from './model';
 import { StatusTag } from '../../shared/ui/tags';
 import { LizyReferenceCard } from '../../shared/dev/lizy-reference';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
+import { RainbowBadge } from '../../shared/ui/RainbowBadge';
 
 const serviceOrderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
@@ -139,7 +140,7 @@ export const DashboardView = () => {
           <div className="dashboard-section-title text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
           <span className="dashboard-section-count text-xs text-slate-500">
             {selectedFilter
-              ? `${visibleServices.length} de ${services.length} OS ${selectedFilterLabel}`
+              ? `${visibleServices.length} OS ${selectedFilterLabel} · ${services.length} OS no total`
               : `${services.length} OS cadastrada${services.length === 1 ? '' : 's'}`}
           </span>
         </div>
@@ -187,7 +188,11 @@ export const DashboardView = () => {
                     }}
                   >
                     <td className="px-5 py-3 font-medium text-slate-100">{service.id}</td>
-                    <td className="px-5 py-3 text-slate-300">{service.client}</td>
+                    <td className="px-5 py-3 text-slate-300">
+                      <RainbowBadge colorKey={service.client} className="dashboard-client-badge">
+                        {service.client}
+                      </RainbowBadge>
+                    </td>
                     <td className="px-5 py-3 text-slate-300 dashboard-equipment-cell" title={service.equipment}>
                       {service.equipment}
                     </td>
@@ -205,7 +210,7 @@ export const DashboardView = () => {
                         {Array.from({ length: service.stepTotal }, (_, index) => (
                           <span
                             key={index}
-                            className={`dashboard-mini-stepper-dot${index + 1 < service.step ? ' is-complete' : ''}${index + 1 === service.step ? ' is-current' : ''}`}
+                            className={`dashboard-mini-stepper-dot${index + 1 < service.step ? ' is-complete' : ''}${index + 1 === service.step ? ` is-current is-current-step-${service.step}` : ''}`}
                             title={service.stageLabels[index] || `Etapa ${index + 1}`}
                           />
                         ))}

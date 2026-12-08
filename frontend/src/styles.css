@@ -132,7 +132,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--zenit-color-border);
-  border-radius: 6px;
+  border-radius: 12px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #cbd8e8;
@@ -353,6 +353,22 @@ select.rkm-input {
 .dashboard-client-column {
   width: 13%;
 }
+.dashboard-client-badge {
+  display: flex;
+  width: 100%;
+  max-width: 180px;
+  margin-inline: auto;
+  border-radius: 6px;
+  justify-content: center;
+}
+.dashboard-client-badge > span {
+  max-width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-overflow: clip;
+  white-space: normal;
+}
 .dashboard-equipment-column {
   width: 24%;
 }
@@ -418,6 +434,21 @@ select.rkm-input {
   border-color: #fcd34d;
   background: #f59e0b;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+}
+.dashboard-mini-stepper-dot.is-current-step-4:not(.is-legacy) {
+  border-color: #c4b5fd;
+  background: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+}
+.dashboard-mini-stepper-dot.is-current-step-5:not(.is-legacy) {
+  border-color: #86efac;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+}
+.dashboard-mini-stepper-dot.is-current-step-6:not(.is-legacy) {
+  border-color: #f9a8d4;
+  background: #ec4899;
+  box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.16);
 }
 .table-priority {
   min-width: 62px;
