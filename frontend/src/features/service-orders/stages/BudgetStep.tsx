@@ -9,6 +9,15 @@ import { getDisassemblySolutionLines, getServiceOrderBudgetLines } from '../mode
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { ServiceEntrySection } from './common';
 
+const getManualBudgetItem = (description) => {
+  const match = String(description || '')
+    .trim()
+    .match(/^(\d+(?:[.,]\d+)?)\s+(.+)$/);
+  return match
+    ? { budgetItem: match[2].trim(), budgetQuantity: match[1].replace(',', '.') }
+    : { budgetItem: String(description || '').trim(), budgetQuantity: '1' };
+};
+
 export const ServiceOrderBudgetStep = ({
   form,
   set,
@@ -128,7 +137,7 @@ export const ServiceOrderBudgetStep = ({
                                 aria-label={`Copiar ${getDisassemblySolutionLines(item)[lineIndex]} para item avulso`}
                                 onClick={() =>
                                   updateBudgetLine(item.component, lineIndex, {
-                                    budgetItem: getDisassemblySolutionLines(item)[lineIndex],
+                                    ...getManualBudgetItem(getDisassemblySolutionLines(item)[lineIndex]),
                                     budgetItemId: null,
                                     budgetUnit: 'un',
                                     budgetUnitPriceCents: 0,
