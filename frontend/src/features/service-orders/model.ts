@@ -96,7 +96,15 @@ export const formatDisassemblySolution = (item) =>
         .join('; ')
     : item.solution || '';
 
-export const getDisassemblySolutionLines = (item) => [formatDisassemblySolution(item) || '—'];
+export const getDisassemblySolutionLines = (item) => {
+  if (item.component !== 'Vedação') return [formatDisassemblySolution(item) || '—'];
+
+  const lines = String(item.solution || '')
+    .split(/[\n;]/)
+    .map((line) => line.replace(/^\s*(?:•|[-*])\s*/, '').trim())
+    .filter(Boolean);
+  return lines.length ? lines : ['—'];
+};
 
 export const getServiceOrderBudgetLines = (item) => {
   const emptyLine = {
@@ -110,7 +118,10 @@ export const getServiceOrderBudgetLines = (item) => {
 
   if (item.component === 'Vedação') {
     if (Array.isArray(item.budgetItems) && item.budgetItems.length > 0) return item.budgetItems;
-    return item.budgetItem ? [{ ...emptyLine, ...item }] : [{ ...emptyLine }];
+    if (item.budgetItem) return [{ ...emptyLine, ...item }];
+    return getDisassemblySolutionLines(item)
+      .filter((line) => line !== '—')
+      .map(() => ({ ...emptyLine }));
   }
 
   return [

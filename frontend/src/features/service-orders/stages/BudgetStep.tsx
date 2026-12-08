@@ -1,4 +1,4 @@
-import { LockKeyhole, Trash2 } from 'lucide-react';
+import { Copy, LockKeyhole, Trash2 } from 'lucide-react';
 
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { listPriceCatalogItems } from '../../commercial/price-catalog/service';
@@ -113,19 +113,33 @@ export const ServiceOrderBudgetStep = ({
                         }`}
                       >
                         {lineIndex === 0 && (
-                          <>
-                            <td rowSpan={lines.length}>
-                              <strong>{item.component}</strong>
-                            </td>
-                            <td rowSpan={lines.length}>
-                              <div className="service-entry-budget-notes">
-                                {getDisassemblySolutionLines(item).map((note, noteIndex) => (
-                                  <div key={`${item.component}-note-${noteIndex}`}>{note}</div>
-                                ))}
-                              </div>
-                            </td>
-                          </>
+                          <td rowSpan={lines.length}>
+                            <strong>{item.component}</strong>
+                          </td>
                         )}
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <div className="whitespace-nowrap">{getDisassemblySolutionLines(item)[lineIndex] || '—'}</div>
+                            {!readOnly && getDisassemblySolutionLines(item)[lineIndex] && getDisassemblySolutionLines(item)[lineIndex] !== '—' && (
+                              <button
+                                type="button"
+                                className="rounded p-1 text-sky-300 hover:bg-sky-400/10 hover:text-sky-200"
+                                title="Copiar para item avulso"
+                                aria-label={`Copiar ${getDisassemblySolutionLines(item)[lineIndex]} para item avulso`}
+                                onClick={() =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetItem: getDisassemblySolutionLines(item)[lineIndex],
+                                    budgetItemId: null,
+                                    budgetUnit: 'un',
+                                    budgetUnitPriceCents: 0,
+                                  })
+                                }
+                              >
+                                <Copy size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
                         <td>
                           {readOnly ? (
                             <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
