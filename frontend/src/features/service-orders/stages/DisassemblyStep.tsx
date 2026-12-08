@@ -1,4 +1,5 @@
-import { Lock } from 'lucide-react';
+import { useState } from 'react';
+import { Lock, LockOpen } from 'lucide-react';
 
 import { BulletTextArea, Field, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
@@ -7,6 +8,7 @@ import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
 import { createEmptyDisassemblyChecklist, isCylinderOrderType, updateDisassemblyStatus } from '../model';
 import { ServiceEntryChecklistFileField, ServiceEntrySection } from './common';
+import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
 
 const elapsedTime = (start, end) => {
   if (!start || !end) return '—';
@@ -19,9 +21,21 @@ const elapsedTime = (start, end) => {
   if (hours) return `${hours}h ${minutes}min`;
   return `${minutes} min`;
 };
-export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, removeChecklistPhoto, onStart, onAssess, saving, photoBusy }) => {
+export const ServiceOrderDisassemblyStep = ({
+  form,
+  set,
+  addChecklistPhotos,
+  removeChecklistPhoto,
+  onStart,
+  onAssess,
+  saving,
+  photoBusy,
+  canUnlock = false,
+}) => {
+  const [unlockedAssessments, setUnlockedAssessments] = useState({});
   const started = Boolean(form.disassemblyTimingVersion);
   const legacyAdvanced = !started && ['orcamento', 'reparo', 'entrega'].includes(form.stage);
+  const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started || legacyAdvanced, canUnlock);
   const checklist = Array.isArray(form.disassemblyChecklist)
     ? form.disassemblyChecklist
     : createEmptyDisassemblyChecklist(form.cylinderOptionalItems);
@@ -66,7 +80,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
           </div>
           <div className="md:col-span-3 grid gap-4 md:grid-cols-5">
             <Field label="Diâmetro interno (mm)" required>
-              <LockableField locked={started || legacyAdvanced}>
+              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
                 <TextInput
                   type="number"
                   value={form.cylinderInternalDiameter}
@@ -77,7 +91,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
               </LockableField>
             </Field>
             <Field label="Diâmetro externo (mm)" required>
-              <LockableField locked={started || legacyAdvanced}>
+              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
                 <TextInput
                   type="number"
                   value={form.cylinderExternalDiameter}
@@ -88,7 +102,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
               </LockableField>
             </Field>
             <Field label="Comprimento (mm)" required>
-              <LockableField locked={started || legacyAdvanced}>
+              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
                 <TextInput
                   type="number"
                   value={form.cylinderLength}
@@ -99,7 +113,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
               </LockableField>
             </Field>
             <Field label="Curso (mm)" required>
-              <LockableField locked={started || legacyAdvanced}>
+              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
                 <TextInput
                   type="number"
                   value={form.cylinderStroke}
@@ -110,7 +124,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
               </LockableField>
             </Field>
             <Field label="Diâmetro da haste (mm)" required>
-              <LockableField locked={started || legacyAdvanced}>
+              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
                 <TextInput
                   type="number"
                   value={form.cylinderRodDiameter}
@@ -159,15 +173,32 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
                 return (
                   <div
                     key={item.component}
-                    className={`service-entry-checklist-card flex flex-col rounded-lg border border-rkmborder bg-rkmcard2/40 ${item.confirmedAt ? 'min-h-0 p-3' : 'p-4'}`}
+                    className={`service-entry-checklist-card relative flex flex-col rounded-lg border border-rkmborder bg-rkmcard2/40 ${item.confirmedAt ? 'min-h-0 p-3' : 'p-4'}`}
                   >
+                    {(Boolean(item.confirmedAt) || !started || legacyAdvanced) &&
+                      (canUnlock && item.confirmedAt ? (
+                        <button
+                          type="button"
+                          className="absolute right-3 top-3 z-10 text-slate-400 hover:text-amber-300 disabled:cursor-wait"
+                          disabled={saving || photoBusy}
+                          onClick={() => setUnlockedAssessments((current) => ({ ...current, [index]: !current[index] }))}
+                          aria-label={
+                            unlockedAssessments[index] ? `Bloquear avaliação de ${item.component}` : `Desbloquear avaliação de ${item.component}`
+                          }
+                          title={unlockedAssessments[index] ? 'Bloquear avaliação' : 'Desbloquear avaliação'}
+                        >
+                          {unlockedAssessments[index] ? <LockOpen size={14} /> : <Lock size={14} />}
+                        </button>
+                      ) : (
+                        <Lock
+                          size={14}
+                          className="absolute right-3 top-3 text-slate-400"
+                          aria-label="Avaliação bloqueada"
+                          title="Avaliação bloqueada"
+                        />
+                      ))}
                     <div className="flex min-h-6 items-start justify-between gap-2">
-                      <span className="flex items-center gap-2 font-medium text-slate-200">
-                        {item.component}
-                        {(!started || legacyAdvanced) && (
-                          <Lock size={14} className="text-slate-400" aria-label="Avaliação bloqueada" title="Avaliação bloqueada" />
-                        )}
-                      </span>
+                      <span className="flex items-center gap-2 font-medium text-slate-200">{item.component}</span>
                     </div>
                     {item.confirmedAt && (
                       <small className="mt-1 text-slate-500">
@@ -180,7 +211,7 @@ export const ServiceOrderDisassemblyStep = ({ form, set, addChecklistPhotos, rem
                           key={status}
                           type="button"
                           aria-pressed={item.status === status}
-                          disabled={Boolean(item.confirmedAt) || !started || legacyAdvanced || saving || photoBusy}
+                          disabled={(Boolean(item.confirmedAt) && !unlockedAssessments[index]) || !started || legacyAdvanced || saving || photoBusy}
                           onClick={() => onAssess(index, status)}
                           className={`rounded-md border px-3 py-2 text-xs font-semibold transition ${
                             item.status === status

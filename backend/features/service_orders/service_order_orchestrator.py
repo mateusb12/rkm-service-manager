@@ -198,7 +198,13 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
         return ServiceOrderUpdateResult("customer_approval_required", current_stage, incoming)
 
     error = apply_disassembly_transition(
-        existing, incoming, user, current_stage.value, target_stage.value
+        existing,
+        incoming,
+        user,
+        current_stage.value,
+        target_stage.value,
+        allow_preparation_edit=role in {"admin", "workshop_supervisor"},
+        allow_evaluation_edit=role in {"admin", "workshop_supervisor"},
     )
     if error:
         return ServiceOrderUpdateResult(error, current_stage, incoming)

@@ -813,6 +813,7 @@ export const ServiceOrderView = ({ user }) => {
                 onAssess={assessComponent}
                 saving={saving}
                 photoBusy={uploadingChecklist}
+                canUnlock={can(user, '*') || can(user, 'service.update_initial') || user.role === 'workshop_supervisor'}
               />
             )}
             {canEditCurrentStep && step === 4 && (

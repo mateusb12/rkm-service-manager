@@ -58,7 +58,15 @@ def _photo(payload, index):
     return (payload.get("photos") or {}).get(f"disassemblyChecklist-{index}", [])
 
 
-def apply_disassembly_transition(existing, incoming, user, current_stage, requested_stage):
+def apply_disassembly_transition(
+    existing,
+    incoming,
+    user,
+    current_stage,
+    requested_stage,
+    allow_preparation_edit=False,
+    allow_evaluation_edit=False,
+):
     """Return an error code or normalize a single, atomic technical transition."""
     action = incoming.pop("disassemblyAction", None)
     index = incoming.pop("disassemblyIndex", None)
@@ -67,7 +75,9 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
     for position, before in enumerate(old.get("disassemblyChecklist") or []):
         if before.get("confirmedAt"):
             incoming_items = incoming.get("disassemblyChecklist") or []
-            if (position >= len(incoming_items) or not _evaluation_equal(before, incoming_items[position])
+            if (position >= len(incoming_items)
+                    or (not (allow_evaluation_edit and action == "assess" and position == index)
+                        and not _evaluation_equal(before, incoming_items[position]))
                     or (current_stage != "desmontagem" and (not _evaluation_details_equal(before, incoming_items[position])
                         or _photo(old, position) != _photo(incoming, position)))):
                 return "confirmed_evaluation_locked"
@@ -135,7 +145,7 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
         return None
 
     if (incoming.get("cylinderOptionalItems") != old.get("cylinderOptionalItems")
-            or any(incoming.get(field) != old.get(field) for field in DIMENSIONS)
+            or (not allow_preparation_edit and any(incoming.get(field) != old.get(field) for field in DIMENSIONS))
             or incoming.get("disassemblyOperator") != old.get("disassemblyOperator")
             or incoming.get("disassemblyStartedAt") != old.get("disassemblyStartedAt")):
         return "disassembly_preparation_locked"
@@ -152,7 +162,8 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
 
     for position, (before, after) in enumerate(zip(previous, items)):
         if before.get("confirmedAt"):
-            if (not _evaluation_equal(before, after)
+            if (not (allow_evaluation_edit and action == "assess" and position == index)
+                    and not _evaluation_equal(before, after)
                     or (current_stage != "desmontagem" and (not _evaluation_details_equal(before, after)
                         or _photo(old, position) != _photo(incoming, position)))):
                 return "confirmed_evaluation_locked"
@@ -166,17 +177,20 @@ def apply_disassembly_transition(existing, incoming, user, current_stage, reques
 
     if action == "assess":
         before, after = previous[index], items[index]
-        if before.get("confirmedAt") or after.get("status") not in {"Conforme", "Não conforme"}:
+        reassessing = bool(before.get("confirmedAt"))
+        if ((reassessing and (not allow_evaluation_edit or current_stage != "desmontagem"))
+                or after.get("status") not in {"Conforme", "Não conforme"}):
             return "invalid_assessment"
-        if before.get("firstAssessedAt") and before.get("status") != after.get("status"):
-            return "invalid_assessment"
-        if before.get("status") and not before.get("firstAssessedAt") and before.get("status") != after.get("status"):
-            return "invalid_assessment"
+        if not reassessing:
+            if before.get("firstAssessedAt") and before.get("status") != after.get("status"):
+                return "invalid_assessment"
+            if before.get("status") and not before.get("firstAssessedAt") and before.get("status") != after.get("status"):
+                return "invalid_assessment"
         now = datetime.now(timezone.utc).isoformat()
         after["firstAssessedAt"] = before.get("firstAssessedAt") or now
         after["confirmedAt"] = now
         after["confirmedBy"] = {"id": user.id, "name": user.name}
-        if all(item.get("confirmedAt") for item in items):
+        if all(item.get("confirmedAt") for item in items) and not old.get("disassemblyComplete"):
             incoming["disassemblyEndedAt"] = now
             incoming["disassemblyComplete"] = True
 
