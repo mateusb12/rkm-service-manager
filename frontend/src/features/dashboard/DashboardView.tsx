@@ -2,8 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCachedServiceEntries, getCachedServiceEntryStages, loadServiceEntries, loadServiceEntryStages } from '../service-orders/service';
-import { mapServiceEntryToOperationalService } from '../service-orders/operational-model';
-import { OperationalServicesTable } from '../service-orders/OperationalServicesTable';
+import { mapServiceOrderToServiceOrderListItem } from '../service-orders/service-order-list-item';
+import { ServiceOrderListTable } from '../service-orders/ServiceOrderListTable';
 
 const KPICard = ({ label, value, accent, icon, onClick, active = false, illustrated = false }) => {
   const content = (
@@ -63,12 +63,12 @@ export const DashboardView = () => {
     };
   }, []);
 
-  const services = useMemo(() => entries.map((entry) => mapServiceEntryToOperationalService(entry, stages)), [entries, stages]);
-  const awaitingDisassembly = services.filter((service) => service.awaitingDisassembly).length;
-  const awaitingCustomerApproval = services.filter((service) => service.awaitingCustomerApproval).length;
-  const awaitingRepair = services.filter((service) => service.awaitingRepair).length;
-  const repairItemsCompleted = services.filter((service) => service.repairItemsCompleted).length;
-  const visibleServices = selectedFilter ? services.filter((service) => service[selectedFilter]) : services;
+  const orderListItems = useMemo(() => entries.map((entry) => mapServiceOrderToServiceOrderListItem(entry, stages)), [entries, stages]);
+  const awaitingDisassembly = orderListItems.filter((item) => item.awaitingDisassembly).length;
+  const awaitingCustomerApproval = orderListItems.filter((item) => item.awaitingCustomerApproval).length;
+  const awaitingRepair = orderListItems.filter((item) => item.awaitingRepair).length;
+  const repairItemsCompleted = orderListItems.filter((item) => item.repairItemsCompleted).length;
+  const visibleOrderListItems = selectedFilter ? orderListItems.filter((item) => item[selectedFilter]) : orderListItems;
   const selectedFilterLabel = {
     awaitingDisassembly: 'aguardando desmontagem',
     awaitingCustomerApproval: 'aguardando aprovação do cliente',
@@ -120,19 +120,19 @@ export const DashboardView = () => {
       <div className="rkm-card overflow-hidden">
         <div className="dashboard-section-header px-5 py-3.5 border-b border-rkmborder flex items-center gap-2 flex-wrap">
           <span className="sec-bullet" />
-          <div className="dashboard-section-title text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
+          <div className="dashboard-section-title text-sm font-semibold flex-1">Acompanhamento de OS</div>
           <span className="dashboard-section-count text-xs text-slate-500">
             {selectedFilter
-              ? `${visibleServices.length} OS ${selectedFilterLabel} · ${services.length} OS no total`
-              : `${services.length} OS cadastrada${services.length === 1 ? '' : 's'}`}
+              ? `${visibleOrderListItems.length} OS ${selectedFilterLabel} · ${orderListItems.length} OS no total`
+              : `${orderListItems.length} OS cadastrada${orderListItems.length === 1 ? '' : 's'}`}
           </span>
         </div>
-        <OperationalServicesTable
-          services={visibleServices}
+        <ServiceOrderListTable
+          items={visibleOrderListItems}
           loading={loadingEntries}
-          onOpen={(service) => navigate(`/receiving?order=${encodeURIComponent(service.id)}`)}
+          onOpen={(item) => navigate(`/receiving?order=${encodeURIComponent(item.id)}`)}
           emptyMessage={
-            services.length === 0
+            orderListItems.length === 0
               ? 'Nenhuma OS cadastrada ainda. Crie uma ordem de serviço para acompanhar o andamento aqui.'
               : `Nenhuma OS ${selectedFilterLabel}.`
           }

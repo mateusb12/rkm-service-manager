@@ -33,8 +33,8 @@ import { ServiceOrderStepNavigator } from './ServiceOrderStepNavigator';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
 import { deleteFile, fetchFile, uploadFile } from '../files/service';
 import { ServiceEntrySection } from './stages/common';
-import { mapServiceEntryToOperationalService } from './operational-model';
-import { OperationalServicesTable } from './OperationalServicesTable';
+import { mapServiceOrderToServiceOrderListItem } from './service-order-list-item';
+import { ServiceOrderListTable } from './ServiceOrderListTable';
 import { ServiceOrderReceptionStep } from './stages/ReceptionStep';
 import { ServiceOrderIdentificationStep } from './stages/IdentificationStep';
 import { ServiceOrderDisassemblyStep } from './stages/DisassemblyStep';
@@ -537,7 +537,7 @@ export const ServiceOrderView = ({ user }) => {
   const canShowAdvance = canEditCurrentStep && currentStep.canAdvanceTo !== false;
   const progressStep = form.id ? getServiceEntryStageIndex(stages, form.stage) : 0;
   const visibleProgressStep = form.id ? getServiceEntryStageIndex(stages, form.availableThroughStage || form.stage) : 0;
-  const operationalServices = entries.map((entry) => mapServiceEntryToOperationalService(entry, stages));
+  const orderListItems = entries.map((entry) => mapServiceOrderToServiceOrderListItem(entry, stages));
 
   useEffect(() => {
     if (!canEditBudget || !form.id || form.stage !== 'orcamento' || step !== budgetStepIndex || !canEditCurrentStep || saving) return undefined;
@@ -593,13 +593,13 @@ export const ServiceOrderView = ({ user }) => {
       <section className="rkm-card service-entry-history">
         <div className="dashboard-section-header px-5 py-3.5 border-b border-rkmborder flex items-center gap-2 flex-wrap">
           <span className="sec-bullet" />
-          <div className="dashboard-section-title text-sm font-semibold flex-1">Serviços — Acompanhamento Operacional</div>
+          <div className="dashboard-section-title text-sm font-semibold flex-1">Acompanhamento de OS</div>
           <span className="dashboard-section-count text-xs text-slate-500">
             {entries.length} OS cadastrada{entries.length === 1 ? '' : 's'}
           </span>
         </div>
-        <OperationalServicesTable
-          services={operationalServices}
+        <ServiceOrderListTable
+          items={orderListItems}
           loading={loadingEntries}
           selectedId={form.id}
           onOpen={(service) => {
