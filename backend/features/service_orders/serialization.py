@@ -179,6 +179,11 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
                 section_payload = {**section_payload, "photos": {**result.get("photos", {}), **section_payload["photos"]}}
             result.update(section_payload)
 
+    # Mechanics may inspect every photo attached to an OS without gaining
+    # access to the receiving fields or navigating to that step in the stepper.
+    if role == "mechanic":
+        result["photos"] = payload.get("photos") or {}
+
     # Keep the existing flat response for roles that can inspect the full OS.
     if role == "admin":
         result.update(payload)
