@@ -126,24 +126,6 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
             />
           </LockableField>
         </Field>
-        <Field label="Responsável pela desmontagem" required className="md:col-start-1">
-          <LockableField locked={locked} onUnlock={onUnlock} className="lockable-field-icon-left">
-            <SearchableSelector
-              value={form.disassemblyOperator}
-              loadOptions={listActiveUsers}
-              getOptionKey={(user) => user.id}
-              getOptionLabel={(user) => user.name}
-              getOptionDescription={(user) => `${user.roleLabel} · ${user.email}`}
-              placeholder="Nome, e-mail ou perfil"
-              listLabel="Mecânicos ativos"
-              filterOption={(user, search) =>
-                (!search || `${user.name} ${user.email} ${user.roleLabel}`.toLocaleLowerCase('pt-BR').includes(search)) && user.role === 'mechanic'
-              }
-              onSelect={(user) => set('disassemblyOperator', user.name)}
-              onClear={() => set('disassemblyOperator', '')}
-            />
-          </LockableField>
-        </Field>
         {isCylinderOrderType(form.orderType) && (
           <>
             <Field

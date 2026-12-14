@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const Field = ({ label, hint, children, required, error, className = '' }) =>
+export const Field = ({ label, hint = undefined, children, required = false, error = undefined, className = '' }) =>
   React.createElement(
     'div',
     { className: 'flex flex-col gap-1.5 ' + className },

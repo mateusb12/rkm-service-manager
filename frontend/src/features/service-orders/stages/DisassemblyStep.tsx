@@ -3,7 +3,9 @@ import { Lock, LockOpen } from 'lucide-react';
 
 import { BulletTextArea, Field, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
+import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
+import { listActiveUsers } from '../../auth/security/service';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
 import { createEmptyDisassemblyChecklist, isCylinderOrderType, updateDisassemblyStatus } from '../model';
@@ -61,15 +63,22 @@ export const ServiceOrderDisassemblyStep = ({
 
   return (
     <ServiceEntrySection title="Desmontagem" description="Preserve a identidade da OS e registre como os componentes foram encontrados.">
-      <Field label="Responsável pela desmontagem *">
-        <LockableField locked>
-          <div
-            className="rkm-input zenit-field"
-            aria-label={`Responsável pela desmontagem: ${form.disassemblyOperator || 'não atribuído na identificação'}. Campo definido na identificação.`}
-            title="Definido na etapa Identificação"
-          >
-            {form.disassemblyOperator || 'Não atribuído na identificação'}
-          </div>
+      <Field label="Responsável pela desmontagem" required>
+        <LockableField locked={preparationLocked} onUnlock={onUnlock} className="lockable-field-icon-left">
+          <SearchableSelector
+            value={form.disassemblyOperator}
+            loadOptions={listActiveUsers}
+            getOptionKey={(user) => user.id}
+            getOptionLabel={(user) => user.name}
+            getOptionDescription={(user) => `${user.roleLabel} · ${user.email}`}
+            placeholder="Nome, e-mail ou perfil"
+            listLabel="Mecânicos ativos"
+            filterOption={(user, search) =>
+              (!search || `${user.name} ${user.email} ${user.roleLabel}`.toLocaleLowerCase('pt-BR').includes(search)) && user.role === 'mechanic'
+            }
+            onSelect={(user) => set('disassemblyOperator', user.name)}
+            onClear={() => set('disassemblyOperator', '')}
+          />
         </LockableField>
       </Field>
       {isCylinderOrderType(form.orderType) && (
@@ -190,12 +199,9 @@ export const ServiceOrderDisassemblyStep = ({
                           {unlockedAssessments[index] ? <LockOpen size={14} /> : <Lock size={14} />}
                         </button>
                       ) : (
-                        <Lock
-                          size={14}
-                          className="absolute right-3 top-3 text-slate-400"
-                          aria-label="Avaliação bloqueada"
-                          title="Avaliação bloqueada"
-                        />
+                        <span className="absolute right-3 top-3 text-slate-400" title="Avaliação bloqueada">
+                          <Lock size={14} aria-label="Avaliação bloqueada" />
+                        </span>
                       ))}
                     <div className="flex min-h-6 items-start justify-between gap-2">
                       <span className="flex items-center gap-2 font-medium text-slate-200">{item.component}</span>
