@@ -23,7 +23,7 @@ export function RainbowBadge({ children, colorKey, className = '' }: RainbowBadg
 
   return (
     <span
-      className={`inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-medium ${BADGE_COLORS[colorIndex(key)]} ${className}`}
+      className={`rainbow-badge rainbow-badge-color-${colorIndex(key)} inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-xs font-medium ${BADGE_COLORS[colorIndex(key)]} ${className}`}
     >
       <span className="truncate">{children}</span>
     </span>
