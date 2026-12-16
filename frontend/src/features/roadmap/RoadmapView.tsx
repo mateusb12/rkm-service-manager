@@ -402,7 +402,7 @@ export function RoadmapView() {
           <span className="text-xs font-bold text-blue-300">{viewMode === 'version' ? version.id : 'ÁREA'}</span>
           <h2 className="mt-2 text-xl font-semibold text-slate-100">{viewMode === 'version' ? version.title : selectedArea.title}</h2>
           {viewMode === 'version' && <p className="mt-2 text-sm font-semibold text-sky-300">{version.question}</p>}
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 whitespace-pre-line text-sm text-slate-400">
             {viewMode === 'version' ? version.description : `Features de ${selectedArea.title} distribuídas ao longo das versões.`}
           </p>
           {localDevelopmentEnabled && viewMode === 'version' && version.id === 'V0' && v0TotalDurationMinutes != null && (

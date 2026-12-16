@@ -74,7 +74,7 @@ export const ROADMAP: RoadmapVersion[] = [
   {
     id: 'V0',
     title: 'Ciclo operacional',
-    question: 'Uma OS normal de cilindro consegue entrar e sair da oficina pelo sistema?',
+    question: 'Dá para acompanhar uma OS de cilindro do início ao fim só usando o sistema?',
     questions: [
       'A OS foi recebida e identificada?',
       'O orçamento foi aprovado?',
@@ -82,7 +82,7 @@ export const ROADMAP: RoadmapVersion[] = [
       'A OS foi entregue e finalizada?',
     ],
     description:
-      'Executar o ciclo normal de uma OS de cilindro, da entrada à finalização. Exceções, retrabalho, garantia e aprofundamentos operacionais pertencem às versões seguintes. O orçamento parte da peritagem registrada, sem exigir diagnóstico separado nem exibir fotos da desmontagem na tabela. Escopo congelado.',
+      '• O sistema acompanha a OS de cilindro da entrada até a entrega.\n• O orçamento usa as informações da peritagem.\n• Retrabalho, garantia e análises técnicas mais detalhadas ficam para versões futuras.',
     areas: [
       {
         id: 'pcp',
@@ -195,10 +195,10 @@ export const ROADMAP: RoadmapVersion[] = [
       'A OS finalizada precisa de uma nova intervenção?',
       'A intervenção é garantia, retrabalho ou reabertura?',
     ],
-    title: 'Cobertura operacional',
-    question: 'O sistema consegue lidar com os casos reais que fogem do happy path básico?',
+    title: 'Mais situações da oficina',
+    question: 'Além de cilindros, o sistema atende bombas, motores hidráulicos e outros equipamentos?',
     description:
-      'Ampliar a cobertura para diferentes equipamentos, aprofundar a avaliação técnica e lidar com pós-serviço, exceções e novas intervenções.',
+      '• Fazer a peritagem de bombas, motores hidráulicos e outros equipamentos, além de cilindros.\n• Registrar medidas técnicas e organizar o diagnóstico e a solução de cada componente.\n• Registrar garantia, reabertura da OS e retrabalho.',
     areas: [
       {
         id: 'oficina',
