@@ -2891,33 +2891,95 @@ html.dark .service-entry-warranty-card.is-urgent {
   background: var(--warranty-accent);
 }
 .service-entry-warranty-action-wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  align-items: stretch;
+}
+.service-entry-warranty-report-card,
+.service-entry-warranty-action {
+  box-sizing: border-box;
+  width: 100%;
+  height: 280px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--zenit-color-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--zenit-color-surface), transparent 12%);
+}
+.service-entry-warranty-report-card {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+}
+.service-entry-warranty-report-title {
+  color: var(--zenit-color-text);
+  font-size: var(--font-sm);
+  font-weight: 650;
+}
+.service-entry-warranty-report-title span {
+  color: #fda4af;
+}
+.service-entry-warranty-report-description {
+  margin: 0;
+  color: var(--zenit-color-muted);
+  font-size: var(--font-xs);
+}
+.service-entry-warranty-report-card .service-entry-warranty-report-input {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
 }
 .service-entry-warranty-action {
   display: flex;
-  width: min(100%, 300px);
-  min-height: 300px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 20px;
-  border: 1px solid var(--zenit-color-border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--zenit-color-surface), transparent 12%);
-  color: var(--zenit-color-text);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  opacity: 1;
+  border-color: color-mix(in srgb, var(--warranty-accent), var(--zenit-color-border) 42%);
+  background: color-mix(in srgb, var(--warranty-soft), var(--zenit-color-surface) 72%);
+  color: var(--warranty-accent);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
 }
 .service-entry-warranty-action:disabled {
-  cursor: default;
-  opacity: 1;
+  border-color: var(--zenit-color-border);
+  background: color-mix(in srgb, var(--zenit-color-surface), #64748b 5%);
+  color: var(--zenit-color-muted);
+  cursor: not-allowed;
+}
+.service-entry-warranty-action:disabled:hover {
+  border-color: color-mix(in srgb, var(--zenit-color-border), #94a3b8 45%);
+  background: color-mix(in srgb, var(--zenit-color-surface), #64748b 10%);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.12);
+}
+.service-entry-warranty-action:not(:disabled) {
+  border-color: var(--warranty-accent);
+}
+.service-entry-warranty-action:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: var(--warranty-accent);
+  background: color-mix(in srgb, var(--warranty-soft), var(--zenit-color-surface) 48%);
+  box-shadow:
+    0 7px 18px rgba(15, 23, 42, 0.18),
+    inset 0 0 0 1px color-mix(in srgb, var(--warranty-accent), transparent 55%);
+}
+.service-entry-warranty-action:focus-visible {
+  outline: 2px solid var(--warranty-accent);
+  outline-offset: 3px;
 }
 .service-entry-warranty-action-image {
   display: flex;
-  width: 210px;
+  width: min(210px, 100%);
   height: 210px;
   align-items: center;
   justify-content: center;
@@ -2972,6 +3034,12 @@ html.dark .service-entry-warranty-card.is-urgent {
   .service-entry-warranty-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 700px) {
+  .service-entry-warranty-action-wrap {
+    grid-template-columns: 1fr;
   }
 }
 

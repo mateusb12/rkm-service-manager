@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CalendarDays, ShieldCheck, UserRound } from 'lucide-react';
 
 import { ServiceEntrySection } from './common';
@@ -94,6 +95,7 @@ const getWarrantyStatus = (daysRemaining) => {
 };
 
 export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
+  const [customerReport, setCustomerReport] = useState('');
   const deliveryDate = deliveryTransition ? new Date(deliveryTransition.changedAt) : null;
   const validDeliveryDate = deliveryDate && Number.isFinite(deliveryDate.getTime());
   const warrantyEnd = validDeliveryDate ? new Date(deliveryDate.getTime() + WARRANTY_DAYS * DAY_IN_MS) : null;
@@ -229,7 +231,21 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
           </div>
 
           <div className="service-entry-warranty-action-wrap">
-            <button className="service-entry-warranty-action" type="button" disabled>
+            <div className="service-entry-warranty-report-card">
+              <label className="service-entry-warranty-report-title" htmlFor="warranty-customer-report">
+                Relato do cliente <span aria-hidden="true">*</span>
+              </label>
+              <p className="service-entry-warranty-report-description">Informe o motivo do acionamento da garantia.</p>
+              <textarea
+                id="warranty-customer-report"
+                className="rkm-input zenit-field service-entry-checklist-notes-input service-entry-warranty-report-input"
+                value={customerReport}
+                onChange={(event) => setCustomerReport(event.target.value)}
+                placeholder="Descreva o problema apresentado pelo equipamento conforme relatado pelo cliente..."
+                aria-required="true"
+              />
+            </div>
+            <button className="service-entry-warranty-action" type="button" disabled={!customerReport.trim() || !warrantyActive}>
               <span className="service-entry-warranty-action-image" aria-hidden="true">
                 <img src="/assets/garantia.png" alt="" />
               </span>
