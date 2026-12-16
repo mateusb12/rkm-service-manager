@@ -215,8 +215,8 @@ body {
 }
 .service-entry-choice-lock-icon {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: 8px;
+  right: 8px;
   color: #94a3b8;
   filter: drop-shadow(0 1px 2px rgb(15 23 42 / 90%));
 }
@@ -3230,15 +3230,24 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.cylinder-optional-items {
+.service-entry-choice-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(203, 213, 225, 0.65);
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #0f172a;
 }
 
-.cylinder-optional-items .rkm-check {
-  width: fit-content;
-  flex: 0 0 auto;
+.service-entry-choice-check.is-checked {
+  border-color: #94a3b8;
+  background: #94a3b8;
 }
 
 .service-entry-type-options {

@@ -1,12 +1,47 @@
-import { Field, MultiSelectCheckboxes, TextArea, TextInput } from '../../../shared/ui/form-controls';
+import { Field, TextArea, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
-import { Lock } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { listActiveUsers } from '../../auth/security/service';
 import { CYLINDER_OPTIONAL_ITEMS, isCylinderOrderType } from '../model';
 import { SERVICE_ENTRY_ORDER_TYPE_ICONS, SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES } from './constants';
 import { ServiceEntrySection } from './common';
 import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
+
+const CYLINDER_COMPONENT_ICONS = Object.fromEntries(
+  CYLINDER_OPTIONAL_ITEMS.map((component) => [
+    component,
+    `/assets/componentes-cilindro/${component
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()}.png`,
+  ]),
+);
+
+const ServiceEntryChoiceCard = ({ label, icon, selected, role, onClick, locked = false, iconClass = '', showCheck = false }) => (
+  <button
+    type="button"
+    role={role}
+    aria-checked={selected}
+    className={`relative flex min-h-[128px] min-w-[148px] flex-col items-center justify-center gap-2 rounded-lg border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 ${
+      selected
+        ? 'border-blue-300/70 bg-blue-400/10 text-sky-300 shadow-[0_0_12px_rgba(59,130,246,.14)]'
+        : 'border-rkmborder bg-rkmcard2/40 text-slate-400 hover:border-blue-400/50 hover:text-slate-200'
+    }`}
+    onClick={onClick}
+  >
+    <span className="service-entry-choice-image relative flex h-20 w-20 items-center justify-center p-1">
+      <img src={icon} alt="" aria-hidden="true" className={`h-full w-full object-contain ${iconClass}`} />
+    </span>
+    {locked && selected && <Lock className="service-entry-choice-lock-icon" size={14} aria-hidden="true" />}
+    {showCheck && (
+      <span className={`service-entry-choice-check ${selected ? 'is-checked' : ''}`} aria-hidden="true">
+        {selected && <Check size={11} strokeWidth={3} />}
+      </span>
+    )}
+    <span className="text-xs font-medium">{label}</span>
+  </button>
+);
 
 export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false }) => {
   const stageLocked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
@@ -89,29 +124,16 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
                 const selected = form.orderType === type;
 
                 return (
-                  <button
+                  <ServiceEntryChoiceCard
                     key={type}
-                    type="button"
                     role="radio"
-                    aria-checked={selected}
-                    className={`flex min-h-[128px] min-w-[148px] flex-col items-center justify-center gap-2 rounded-lg border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 ${
-                      selected
-                        ? 'border-blue-300/70 bg-blue-400/10 text-sky-300 shadow-[0_0_12px_rgba(59,130,246,.14)]'
-                        : 'border-rkmborder bg-rkmcard2/40 text-slate-400 hover:border-blue-400/50 hover:text-slate-200'
-                    }`}
+                    label={type}
+                    icon={icon}
+                    selected={selected}
+                    locked={choicesLocked}
+                    iconClass={SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES[type] || ''}
                     onClick={() => set('orderType', type)}
-                  >
-                    <span className="service-entry-choice-image relative flex h-20 w-20 items-center justify-center p-1">
-                      <img
-                        src={icon}
-                        alt=""
-                        aria-hidden="true"
-                        className={`h-full w-full object-contain ${SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES[type] || ''}`}
-                      />
-                      {choicesLocked && selected && <Lock className="service-entry-choice-lock-icon" size={14} aria-hidden="true" />}
-                    </span>
-                    <span className="text-xs font-medium">{type}</span>
-                  </button>
+                  />
                 );
               })}
             </div>
@@ -134,12 +156,28 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
               hint="Marque os componentes existentes. Eles serão avaliados na desmontagem."
             >
               <LockableField locked={choicesLocked} showIcon={false} className="service-entry-choice-lock">
-                <MultiSelectCheckboxes
-                  values={form.cylinderOptionalItems}
-                  onChange={(value) => set('cylinderOptionalItems', value)}
-                  options={CYLINDER_OPTIONAL_ITEMS}
-                  className="cylinder-optional-items"
-                />
+                <div className="service-entry-order-types" role="group" aria-label="Componentes do cilindro">
+                  {CYLINDER_OPTIONAL_ITEMS.map((component) => {
+                    const selected = form.cylinderOptionalItems.includes(component);
+                    return (
+                      <ServiceEntryChoiceCard
+                        key={component}
+                        role="checkbox"
+                        label={component}
+                        icon={CYLINDER_COMPONENT_ICONS[component]}
+                        selected={selected}
+                        locked={choicesLocked}
+                        showCheck
+                        onClick={() =>
+                          set(
+                            'cylinderOptionalItems',
+                            selected ? form.cylinderOptionalItems.filter((item) => item !== component) : [...form.cylinderOptionalItems, component],
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </div>
               </LockableField>
             </Field>
           </>

@@ -10,15 +10,16 @@ chmod 700 /root/.ssh
 find /root/.ssh -type d -exec chmod 700 {} +
 find /root/.ssh -type f -exec chmod 600 {} +
 
+mkdir -p /home/mateus
+ln -sfn /root/.ssh /home/mateus/.ssh
+
 exec ssh -N \
-  -F /dev/null \
-  -o "HostName=${RKM_PG_SSH_HOST:-${RKM_SSH_HOST:-187.127.38.154}}" \
-  -o "User=${RKM_PG_SSH_USER:-${RKM_SSH_USER:-root}}" \
-  -o IdentitiesOnly=no \
+  -F /root/.ssh/config \
   -o IdentityAgent=/run/ssh-agent \
-  -o IdentityFile=/root/.ssh/id_ed25519 \
   -o ExitOnForwardFailure=yes \
   -o ServerAliveInterval=30 \
   -o ServerAliveCountMax=3 \
-  -L "0.0.0.0:15432:${RKM_PG_PRIVATE_IP:-127.0.0.1}:${RKM_PG_PRIVATE_PORT:-15432}" \
+  -o BatchMode=yes \
+  -o ConnectTimeout=10 \
+  -L "0.0.0.0:15432:127.0.0.1:15432" \
   rkm
