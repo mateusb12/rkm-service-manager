@@ -21,6 +21,7 @@ import {
 import {
   getCachedServiceEntries,
   getCachedServiceEntryStages,
+  createWarrantyServiceEntry,
   getServiceEntry,
   loadServiceEntries,
   loadServiceEntryStages,
@@ -356,6 +357,30 @@ export const ServiceOrderView = ({ user }) => {
     } finally {
       savingRef.current = false;
       setSaving(false);
+    }
+  };
+
+  const createWarrantyOrder = async (customerReport) => {
+    setError('');
+    setSuccessMessage('');
+    try {
+      const createdEntry = await createWarrantyServiceEntry(form.id, customerReport);
+      setEntries((current) => [createdEntry, ...current.filter((entry) => entry.id !== createdEntry.id)]);
+      setSuccessMessage(`OS de garantia ${createdEntry.orderNumber} criada com a desmontagem em aberto.`);
+      window.dispatchEvent(new Event('service-orders-changed'));
+      return true;
+    } catch (createError) {
+      setError(
+        {
+          warranty_report_required: 'Informe o motivo do acionamento da garantia.',
+          warranty_stage_required: 'Esta OS não está mais na etapa Entrega.',
+          warranty_period_unavailable: 'Não foi possível localizar o início do período de garantia.',
+          warranty_period_ended: 'O período de garantia desta OS já terminou.',
+          service_order_number_conflict: 'Não foi possível reservar um número para a nova OS. Tente novamente.',
+          permission_denied: 'Você não tem permissão para acionar a garantia desta OS.',
+        }[createError.message] || 'Não foi possível criar a OS de garantia. Tente novamente.',
+      );
+      return false;
     }
   };
 
@@ -765,7 +790,7 @@ export const ServiceOrderView = ({ user }) => {
             }}
           >
             {step === stages.length - 1 ? (
-              <ServiceOrderDispatchStep deliveryTransition={deliveryTransition} />
+              <ServiceOrderDispatchStep deliveryTransition={deliveryTransition} serviceOrderId={form.id} onCreateWarranty={createWarrantyOrder} />
             ) : step === budgetStepIndex && currentStep.canView !== false ? (
               <ServiceOrderBudgetStep
                 form={form}

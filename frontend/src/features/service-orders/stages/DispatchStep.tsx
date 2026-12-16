@@ -94,8 +94,9 @@ const getWarrantyStatus = (daysRemaining) => {
   return { label: 'Garantia vigente', tone: 'active' };
 };
 
-export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
+export const ServiceOrderDispatchStep = ({ deliveryTransition, serviceOrderId, onCreateWarranty }) => {
   const [customerReport, setCustomerReport] = useState('');
+  const [creatingWarranty, setCreatingWarranty] = useState(false);
   const deliveryDate = deliveryTransition ? new Date(deliveryTransition.changedAt) : null;
   const validDeliveryDate = deliveryDate && Number.isFinite(deliveryDate.getTime());
   const warrantyEnd = validDeliveryDate ? new Date(deliveryDate.getTime() + WARRANTY_DAYS * DAY_IN_MS) : null;
@@ -115,6 +116,17 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
     position: (day / WARRANTY_DAYS) * 100,
   }));
   const todayPosition = clampPercent(progress);
+  const warrantyActionDisabled = !customerReport.trim() || !warrantyActive || !serviceOrderId || !onCreateWarranty || creatingWarranty;
+
+  const handleWarrantyAction = async () => {
+    if (warrantyActionDisabled || !onCreateWarranty) return;
+    setCreatingWarranty(true);
+    try {
+      if (await onCreateWarranty(customerReport.trim())) setCustomerReport('');
+    } finally {
+      setCreatingWarranty(false);
+    }
+  };
 
   return (
     <ServiceEntrySection title="Garantia" description="Acompanhe os 90 dias de garantia a partir da entrada da OS em Entrega.">
@@ -241,15 +253,16 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
                 className="rkm-input zenit-field service-entry-checklist-notes-input service-entry-warranty-report-input"
                 value={customerReport}
                 onChange={(event) => setCustomerReport(event.target.value)}
+                disabled={creatingWarranty}
                 placeholder="Descreva o problema apresentado pelo equipamento conforme relatado pelo cliente..."
                 aria-required="true"
               />
             </div>
-            <button className="service-entry-warranty-action" type="button" disabled={!customerReport.trim() || !warrantyActive}>
+            <button className="service-entry-warranty-action" type="button" disabled={warrantyActionDisabled} onClick={handleWarrantyAction}>
               <span className="service-entry-warranty-action-image" aria-hidden="true">
                 <img src="/assets/garantia.png" alt="" />
               </span>
-              <span>Acionar garantia</span>
+              <span>{creatingWarranty ? 'Criando OS de garantia…' : 'Acionar garantia'}</span>
             </button>
           </div>
 

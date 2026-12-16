@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -6,7 +6,7 @@ from app import app
 from features.auth.repository import auth_database
 from features.clients.model import Client
 from features.file_storage.model import File
-from features.service_orders.model import ServiceOrder
+from features.service_orders.model import ServiceOrder, ServiceOrderStageChange
 
 
 @pytest.fixture
@@ -200,6 +200,157 @@ def test_service_order_links_invoice_file_by_foreign_key(service_orders_client):
             assert "invoiceFileId" not in order.payload
         finally:
             database.close()
+
+
+def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(service_orders_client):
+    client = service_orders_client
+    headers = login(client, "admin@rkm.com.br")
+    year = datetime.now().year
+    source_number = f"OS-LD.TC-{year}-900"
+    photos = {
+        "arrival": [{"id": "photo-arrival", "fileId": "arrival-file"}],
+        "disassembly": [{"id": "photo-disassembly", "fileId": "disassembly-file"}],
+    }
+    source = client.post(
+        "/service-orders",
+        headers=headers,
+        json={
+            **order_payload(source_number),
+            "orderType": "Cilindro hidráulico",
+            "equipment": "RKM TESTE DE GARANTIA",
+            "clientReference": "REF-578",
+            "hydraulic": True,
+            "pneumatic": False,
+            "fluidApplication": "Óleo hidráulico",
+            "equipmentLocation": "Linha de produção",
+            "cylinderInternalDiameter": "80",
+            "cylinderExternalDiameter": "50",
+            "cylinderLength": "500",
+            "cylinderStroke": "400",
+            "cylinderRodDiameter": "40",
+            "cylinderOptionalItems": ["Camisa", "Vedação"],
+            "cylinderOptionalItemsOther": "",
+            "invoiceNumber": "NF-GARANTIA",
+            "expectedDeliveryDate": "2026-12-20",
+            "urgent": True,
+            "requester": "Solicitante",
+            "openingDate": "2026-10-01",
+            "receivedBy": "Recebedor",
+            "seller": "Vendedor",
+            "deliveredBy": "Entregador",
+            "receivedAccessories": "Tampa e conexões",
+            "shippingNotes": "Observação de recebimento",
+            "arrivalMethod": "cliente_entregou",
+            "stage": "entrega",
+            "status": "Em entrega",
+            "photos": photos,
+            "disassemblyChecklist": [{"component": "Camisa", "status": "Não conforme", "diagnosis": "Riscada"}],
+            "disassemblyNotes": "Dados que não devem seguir",
+            "diagnosis": "Diagnóstico antigo",
+            "workPerformed": "Reparo antigo",
+            "testResult": "Teste antigo",
+            "qualityApproved": True,
+        },
+    )
+    assert source.status_code == 201
+
+    with app.app_context():
+        database = auth_database.session()
+        try:
+            database.add(
+                ServiceOrderStageChange(
+                    id="warranty-source-delivery",
+                    service_order_id=source.json["id"],
+                    from_stage="reparo",
+                    to_stage="entrega",
+                    changed_at=datetime.now(timezone.utc) - timedelta(days=2),
+                    changed_by_id="u1",
+                    changed_by_name="Admin RKM",
+                )
+            )
+            database.commit()
+        finally:
+            database.close()
+
+    created = client.post(
+        f"/service-orders/{source.json['id']}/warranty",
+        headers=headers,
+        json={"customerReport": "  Vazamento após a entrega.  "},
+    )
+
+    assert created.status_code == 201
+    warranty = created.json
+    assert warranty["orderNumber"] == f"OS-LD.TC-{year}-901"
+    assert warranty["previousOrderNumber"] == source.json["orderNumber"]
+    assert warranty["equipment"] == "[GARANTIA] RKM TESTE DE GARANTIA"
+    assert warranty["claimedDefect"] == "Vazamento após a entrega."
+    assert warranty["stage"] == "desmontagem"
+    assert warranty["status"] == "Em desmontagem"
+    assert warranty["clientId"] == source.json["clientId"]
+    assert warranty["arrivalMethod"] == "cliente_entregou"
+    assert warranty["invoiceNumber"] == "NF-GARANTIA"
+    assert warranty["clientReference"] == "REF-578"
+    assert warranty["receivedBy"] == "Recebedor"
+    assert warranty["receivedAccessories"] == "Tampa e conexões"
+    assert warranty["cylinderOptionalItems"] == ["Camisa", "Vedação"]
+    assert warranty["photos"] == photos
+    assert warranty["disassemblyStartedAt"] == ""
+    assert warranty["disassemblyComplete"] is False
+    assert warranty["disassemblyNotes"] == ""
+    assert warranty["disassemblyChecklist"] == [
+        {
+            "component": "Camisa",
+            "status": "",
+            "diagnosis": "",
+            "solution": "",
+            "firstAssessedAt": None,
+            "confirmedAt": None,
+            "confirmedBy": None,
+            "budgetItem": "",
+            "budgetItemId": None,
+            "budgetUnit": "",
+            "budgetUnitPriceCents": 0,
+            "budgetQuantity": "",
+            "stockReceived": False,
+            "budgetItems": [],
+        },
+        {
+            "component": "Vedação",
+            "status": "",
+            "diagnosis": "",
+            "solution": "",
+            "firstAssessedAt": None,
+            "confirmedAt": None,
+            "confirmedBy": None,
+            "budgetItem": "",
+            "budgetItemId": None,
+            "budgetUnit": "",
+            "budgetUnitPriceCents": 0,
+            "budgetQuantity": "",
+            "stockReceived": False,
+            "budgetItems": [],
+        },
+    ]
+    assert warranty["diagnosis"] == ""
+    assert warranty["workPerformed"] == ""
+    assert warranty["testResult"] == ""
+    assert warranty["qualityApproved"] is False
+
+
+def test_warranty_order_requires_customer_report(service_orders_client):
+    client = service_orders_client
+    headers = login(client, "admin@rkm.com.br")
+    created = create_service_order_as_admin(client, order_payload("30997"))
+    assert created.status_code == 201
+
+    response = client.post(
+        f"/service-orders/{created.json['id']}/warranty",
+        headers=headers,
+        json={"customerReport": "   "},
+    )
+
+    assert response.status_code == 400
+    assert response.json["error"] == "warranty_report_required"
 
 
 def test_stage_catalog_respects_role_permissions(service_orders_client):

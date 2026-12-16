@@ -130,6 +130,20 @@ export const getServiceEntry = async (id) => {
   return response.json();
 };
 
+export const createWarrantyServiceEntry = async (id, customerReport) => {
+  const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/warranty`, {
+    method: 'POST',
+    body: JSON.stringify({ customerReport }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'warranty_service_order_create_failed');
+  }
+  const createdEntry = await response.json();
+  serviceEntriesCache.invalidate();
+  return createdEntry;
+};
+
 export const getServiceOrderStageHistory = async (id) => {
   try {
     const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/stage-history`);

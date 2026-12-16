@@ -28,8 +28,9 @@ except ImportError:
     from features.clients.repository import find_client
     from features.file_storage.repository import find_record_by_id
 from .policy import can_create_service_order
-from .repository import find_service_order, list_service_orders, save_service_order
+from .repository import find_service_order, list_service_orders
 from .schema import ServiceOrderInputSchema, normalize_order_number
+from .service import WarrantyOrderError, create_service_order, create_warranty_service_order
 from .serialization import (
     serialize_service_order,
     serialize_service_order_stage_catalog,
@@ -43,7 +44,6 @@ SERVICE_ORDERS_BLUEPRINT = Blueprint(
     url_prefix="/service-orders",
     description="Ordens de serviço e seu documento operacional flexível.",
 )
-
 
 @SERVICE_ORDERS_BLUEPRINT.get("/stages")
 @require_one_of_permissions("service.view_assigned", "service.view_status", "service.budget.view")
@@ -143,6 +143,37 @@ def get_order_stage_history(order_id: str):
         database.close()
 
 
+@SERVICE_ORDERS_BLUEPRINT.post("/<order_id>/warranty")
+@require_one_of_permissions(
+    "service.create", "service.update_initial", "service.edit_assigned", "service.budget.update"
+)
+def create_warranty_order(order_id: str):
+    request_payload = request.get_json(silent=True)
+    customer_report = request_payload.get("customerReport") if isinstance(request_payload, dict) else None
+    if not isinstance(customer_report, str) or not customer_report.strip():
+        return jsonify({"error": "warranty_report_required"}), 400
+
+    database = session()
+    try:
+        source = database.query(ServiceOrder).filter_by(
+            id=normalize_order_number(order_id)
+        ).one_or_none()
+        if not source:
+            return jsonify({"error": "service_order_not_found"}), 404
+        try:
+            created_order = create_warranty_service_order(
+                database, source, customer_report.strip(), g.current_user
+            )
+        except WarrantyOrderError as error:
+            status_code = 400 if error.code == "warranty_report_required" else 409
+            return jsonify({"error": error.code}), status_code
+        except IntegrityError:
+            return jsonify({"error": "service_order_create_failed"}), 500
+        return jsonify(serialize_service_order(created_order, authorization_role(g.current_user.role))), 201
+    finally:
+        database.close()
+
+
 @SERVICE_ORDERS_BLUEPRINT.post("")
 @require_specific_permission("service.create")
 def create_order():
@@ -183,23 +214,21 @@ def create_order():
                 database.close()
                 return jsonify({"error": "evaluation_before_start"}), 409
     payload["updatedAt"] = now.isoformat()
-    order = ServiceOrder(
-        id=payload["orderNumber"],
-        order_number=payload["orderNumber"],
-        client_id=client.id,
-        invoice_file_id=invoice_file.id if invoice_file else None,
-        created_by=g.current_user.id,
-        status=payload.get("status", "Recebido"),
-        stage=payload["stage"],
-        arrival_method=ArrivalMethod(raw_payload["arrivalMethod"])
-        if raw_payload.get("arrivalMethod")
-        else None,
-        payload=payload,
-        created_at=now,
-        updated_at=now,
-    )
     try:
-        save_service_order(database, order)
+        order = create_service_order(
+            database,
+            order_number=payload["orderNumber"],
+            client_id=client.id,
+            invoice_file_id=invoice_file.id if invoice_file else None,
+            created_by=g.current_user.id,
+            status=payload.get("status", "Recebido"),
+            stage=payload["stage"],
+            arrival_method=ArrivalMethod(raw_payload["arrivalMethod"])
+            if raw_payload.get("arrivalMethod")
+            else None,
+            payload=payload,
+            now=now,
+        )
         database.commit()
         return jsonify(serialize_service_order(order, role)), 201
     except IntegrityError:
