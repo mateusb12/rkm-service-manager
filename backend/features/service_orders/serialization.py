@@ -106,11 +106,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
         ),
         "execution",
     ),
-    ServiceOrderSection.ENTREGA: lambda payload: _section(
-        payload,
-        ("dispatchMethod", "dispatchReference", "dispatchNotes", "dispatched"),
-        "dispatch",
-    ),
+    ServiceOrderSection.ENTREGA: lambda _payload: {},
 }
 
 

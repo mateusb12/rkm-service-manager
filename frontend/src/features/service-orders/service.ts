@@ -130,6 +130,17 @@ export const getServiceEntry = async (id) => {
   return response.json();
 };
 
+export const getServiceOrderStageHistory = async (id) => {
+  try {
+    const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/stage-history`);
+    if (!response.ok) return [];
+    const parsed = await response.json();
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 export const saveServiceEntry = async (entry, update = Boolean(entry.id)) => {
   const payload = normalizeServiceEntryPayload(entry);
   const response = await apiRequest(update && entry.id ? `/service-orders/${encodeURIComponent(entry.id)}` : '/service-orders', {

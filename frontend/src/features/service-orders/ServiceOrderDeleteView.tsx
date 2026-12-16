@@ -44,9 +44,6 @@ const FIELD_LABELS = {
   approvalStatus: 'Decisão do cliente',
   approvalDecisionAt: 'Decisão registrada em',
   approvalReference: 'Referência da aprovação',
-  dispatchMethod: 'Forma de envio',
-  dispatchReference: 'Referência de envio',
-  dispatchNotes: 'Observações de envio',
   createdAt: 'Criada em',
 };
 

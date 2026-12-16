@@ -14,7 +14,7 @@ const REQUIRED_FIELDS_BY_STAGE = {
   ],
   desmontagem: [['disassemblyOperator', 'Responsável pela desmontagem']],
   orcamento: [],
-  entrega: [['dispatchMethod', 'Forma de entrega']],
+  entrega: [],
 };
 
 const getCylinderDisassemblySetupBlockers = (form) => {

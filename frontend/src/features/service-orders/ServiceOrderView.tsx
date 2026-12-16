@@ -25,6 +25,7 @@ import {
   loadServiceEntries,
   loadServiceEntryStages,
   saveServiceEntry,
+  getServiceOrderStageHistory,
 } from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
@@ -96,6 +97,7 @@ export const ServiceOrderView = ({ user }) => {
   const [searchParams] = useSearchParams();
   const requestedOrderNumber = searchParams.get('order');
   const [form, setForm] = useState(() => ({ ...createEmptyServiceEntry(), orderNumber: '' }));
+  const [stageHistory, setStageHistory] = useState([]);
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
   const [entries, setEntries] = useState(() => getCachedServiceEntries() || []);
   const [stages, setStages] = useState(() => getCachedServiceEntryStages() || SERVICE_ENTRY_DEFAULT_STAGES);
@@ -174,6 +176,7 @@ export const ServiceOrderView = ({ user }) => {
   const reset = () => {
     orderNumberEditedRef.current = false;
     setForm({ ...createEmptyServiceEntry(), orderNumber: getNextOrderNumber(entries) });
+    setStageHistory([]);
     setInvoiceFileIsExisting(false);
     setStep(0);
     setError('');
@@ -181,6 +184,7 @@ export const ServiceOrderView = ({ user }) => {
 
   const fillDemo = () => {
     setForm(createDemoServiceEntry());
+    setStageHistory([]);
     setStep(0);
     setError('');
   };
@@ -265,6 +269,9 @@ export const ServiceOrderView = ({ user }) => {
       }
       const next = [persistedEntry, ...entries.filter((item) => item.id !== normalizedId)];
       setEntries(next);
+      if (persistedEntry.stage !== form.stage) {
+        setStageHistory(await getServiceOrderStageHistory(normalizedId));
+      }
       if (!optimistic) {
         setForm((previous) => {
           const budgetChangedWhileSaving = getBudgetSnapshot(previous) !== getBudgetSnapshot(entry);
@@ -474,7 +481,8 @@ export const ServiceOrderView = ({ user }) => {
       setError('');
       setOpeningOrderId(entry.id);
       try {
-        const detail = await getServiceEntry(entry.id);
+        const [detail, history] = await Promise.all([getServiceEntry(entry.id), getServiceOrderStageHistory(entry.id)]);
+        setStageHistory(history);
         setInvoiceFileIsExisting(false);
         const emptyEntry = createEmptyServiceEntry();
 
@@ -529,6 +537,7 @@ export const ServiceOrderView = ({ user }) => {
   }, [requestedOrderNumber, loadingEntries, entries, openEntry]);
 
   const currentStep = stages[step] || { label: '', status: '' };
+  const deliveryTransition = [...stageHistory].reverse().find((change) => change.toStage === 'entrega');
   const canEditCurrentStep = currentStep.canEdit !== false;
   const currentStepReadiness = getReadiness(getMissingServiceEntryFields(form, currentStep.id));
   const currentStepMissingFields = currentStepReadiness.blockers;
@@ -756,7 +765,7 @@ export const ServiceOrderView = ({ user }) => {
             }}
           >
             {step === stages.length - 1 ? (
-              <ServiceOrderDispatchStep form={form} set={set} addPhotos={addPhotos} removePhoto={removePhoto} photosLocked={!canEditCurrentStep} />
+              <ServiceOrderDispatchStep deliveryTransition={deliveryTransition} />
             ) : step === budgetStepIndex && currentStep.canView !== false ? (
               <ServiceOrderBudgetStep
                 form={form}

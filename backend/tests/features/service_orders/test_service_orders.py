@@ -236,6 +236,17 @@ def test_service_order_updates_without_changing_identity(service_orders_client):
     assert updated.json["status"] == "Finalizado"
     assert updated.json["stage"] == "entrega"
 
+    history = service_orders_client.get(
+        f"/service-orders/{updated.json['id']}/stage-history", headers=headers
+    )
+    assert history.status_code == 200
+    assert len(history.json) == 1
+    assert history.json[0]["fromStage"] == "desmontagem"
+    assert history.json[0]["toStage"] == "entrega"
+    assert history.json[0]["changedBy"]["id"]
+    assert history.json[0]["changedAt"]
+    assert set(history.json[0]) == {"fromStage", "toStage", "changedAt", "changedBy"}
+
     conflict = service_orders_client.post(
         "/service-orders", headers=headers, json=order_payload()
     )

@@ -205,11 +205,7 @@ export const createEmptyServiceEntry = () => ({
   workPerformed: '',
   testResult: '',
   qualityApproved: false,
-  dispatchMethod: '',
-  dispatchReference: '',
-  dispatchNotes: '',
-  dispatched: false,
-  photos: { arrival: [], disassembly: [], diagnosis: [], execution: [], dispatch: [] },
+  photos: { arrival: [], disassembly: [], diagnosis: [], execution: [] },
 });
 
 export const normalizeOrderNumber = (value) => {

@@ -2563,6 +2563,59 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
   white-space: nowrap;
 }
 
+.service-entry-dispatch-audit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-left: 3px solid #60a5fa;
+  border-radius: 10px;
+  background: rgba(30, 58, 95, 0.32);
+}
+
+.service-entry-dispatch-audit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #e2e8f0;
+  font-size: var(--font-sm);
+}
+
+.service-entry-dispatch-audit-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+
+.service-entry-dispatch-audit-details > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.service-entry-dispatch-audit-details > div > span {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.service-entry-dispatch-audit-details > div > strong {
+  color: #f8fafc;
+  font-size: var(--font-md);
+  font-weight: 750;
+}
+
+@media (max-width: 520px) {
+  .service-entry-dispatch-audit-details {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
 .service-entry-checks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

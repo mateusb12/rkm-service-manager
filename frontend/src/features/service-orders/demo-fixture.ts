@@ -11,7 +11,6 @@ export const createDemoServiceEntry = () => {
     disassembly: 'Desmontagem',
     diagnosis: 'Achados',
     execution: 'Execução',
-    dispatch: 'Entrega',
   };
 
   return {
@@ -63,10 +62,6 @@ export const createDemoServiceEntry = () => {
     workPerformed: 'Jogo de vedações substituído e conjunto remontado (exemplo DEV).',
     testResult: 'Aprovado',
     qualityApproved: true,
-    dispatchMethod: 'Transportadora',
-    dispatchReference: 'RASTREIO-DEV-001',
-    dispatchNotes: 'Embalagem conferida; comprovante fictício de demonstração.',
-    dispatched: true,
     photos: Object.fromEntries(
       Object.entries(photoCategories).map(([category, label]) => [
         category,
