@@ -82,7 +82,7 @@ export const ROADMAP: RoadmapVersion[] = [
       'A OS foi entregue e finalizada?',
     ],
     description:
-      'Executar o ciclo normal de uma OS de cilindro, da entrada à finalização. Exceções, retrabalho, garantia e aprofundamentos operacionais pertencem às versões seguintes. Escopo congelado.',
+      'Executar o ciclo normal de uma OS de cilindro, da entrada à finalização. Exceções, retrabalho, garantia e aprofundamentos operacionais pertencem às versões seguintes. O orçamento parte da peritagem registrada, sem exigir diagnóstico separado nem exibir fotos da desmontagem na tabela. Escopo congelado.',
     areas: [
       {
         id: 'pcp',
@@ -105,15 +105,17 @@ export const ROADMAP: RoadmapVersion[] = [
           ),
           feature(
             'pcp/fila',
-            'Encaminhamento da OS ao mecânico',
-            'O PCP consegue localizar e acompanhar a situação atual da OS, identificar o responsável e encaminhá-la para o mecânico pelo nome.\nOs filtros básicos permitem acompanhar o andamento, a decisão do orçamento e a finalização da OS.\nResponsividade, câmera e outros critérios acessórios não definem o gate conceitual desta feature.',
-            'Em andamento',
+            'Acompanhamento básico da OS',
+            'O PCP consegue localizar uma OS na lista de acompanhamento.\nO PCP consegue consultar a etapa e o status atuais da OS.',
+            undefined,
             [0, 1],
           ),
           feature(
             'pcp/orcamento',
             'Orçamento da OS',
-            'Na etapa de orçamento, o PCP consulta em uma tabela compacta os componentes marcados como não conformes na desmontagem, com o motivo informado pelo mecânico (ex.: Haste com risco, vai precisar de brunimento), sem exibir fotos.\nO PCP adiciona à OS itens da tabela de preços com a quantidade necessária (ex.: 3 h de pintura) e o sistema calcula automaticamente o valor de cada item e o total.\nO orçamento fica salvo na OS e pode ser enviado ao cliente para decisão.',
+            'A etapa de orçamento lista os componentes não conformes e as soluções registradas na peritagem.\nO PCP consegue adicionar itens do catálogo de preços e informar suas quantidades.\nO PCP consegue registrar mais de uma linha de orçamento para Vedação.\nO sistema calcula o subtotal de cada linha e o total do orçamento a partir de quantidade e preço unitário.\nO orçamento fica salvo na OS e pode ser consultado ao reabri-la.',
+            undefined,
+            [0, 1, 2, 3, 4],
           ),
           feature(
             'pcp/aprovacao-orcamento',
@@ -147,9 +149,9 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/execucao-minima',
             'Andamento do serviço',
-            'O stepper e as telas identificam a etapa 5 como “Execução”.\nA oficina consegue indicar que o serviço ainda não começou, está em execução ou foi concluído.\nÉ possível registrar o que está sendo feito, o responsável atual e o próximo passo necessário.\nO Admin consegue reiniciar a etapa 5 de execução.',
+            'O stepper e as telas identificam a etapa 5 como “Execução”.\nA OS distingue uma execução ainda não iniciada, em andamento e concluída.\nA oficina consegue identificar na execução os serviços e materiais definidos no orçamento.\nA OS registra o mecânico responsável pela execução.\nA oficina consegue marcar como concluída cada linha de serviço do orçamento.',
             undefined,
-            [],
+            [0, 1, 2, 3, 4],
             'features/pcp/fila',
           ),
         ],
@@ -157,17 +159,14 @@ export const ROADMAP: RoadmapVersion[] = [
       {
         id: 'finalizacao',
         title: 'Finalização',
-        objective: 'Encerrar a OS e gerar o documento básico do serviço realizado.',
+        objective: 'Registrar a saída do material e encerrar a OS.',
         features: [
           feature(
             'finalizacao/encerramento',
             'Saída e encerramento',
-            'A OS pode ser finalizada e registrar a saída do material, preservando as informações produzidas ao longo do serviço.',
-          ),
-          feature(
-            'finalizacao/relatorio-pdf',
-            'Relatório básico em PDF',
-            'O sistema gera um PDF com os principais dados da OS, cliente, equipamento, diagnóstico e serviço executado.\nFotos e anexos estão previstos para versões posteriores.',
+            'A OS pode ser finalizada por uma ação da etapa Entrega e seu status final fica salvo.\nA forma de entrega e os dados de envio informados ficam salvos na OS.\nA OS registra explicitamente que o material saiu para entrega.\nO encerramento preserva os dados produzidos nas etapas anteriores.',
+            undefined,
+            [0, 1, 2, 3],
           ),
         ],
       },
@@ -224,7 +223,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'oficina/diagnostico-estruturado',
             'Diagnóstico consolidado',
-            'A oficina reúne os resultados da peritagem, identifica o que precisa ser recuperado ou substituído e conclui o diagnóstico técnico para subsidiar o orçamento.',
+            'A oficina reúne os resultados da peritagem, identifica o que precisa ser recuperado ou substituído e conclui o diagnóstico técnico para subsidiar o orçamento.\nO diagnóstico é registrado separadamente da solução indicada para cada componente e pode ser consultado pelo PCP ao montar o orçamento.',
           ),
         ],
       },
@@ -241,7 +240,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'finalizacao/reabertura',
             'Reabertura e retrabalho',
-            'Uma OS finalizada pode originar uma nova intervenção sem apagar o ciclo anterior.\nA reabertura registra motivo e responsável.\nA nova intervenção mantém vínculo explícito com a OS/ciclo anterior.\nO histórico permite distinguir claramente serviço original de intervenção posterior.',
+            'Uma OS finalizada pode originar uma nova intervenção sem apagar o ciclo anterior.\nA reabertura registra motivo e responsável.\nA nova intervenção mantém vínculo explícito com a OS/ciclo anterior.\nO histórico permite distinguir claramente serviço original de intervenção posterior.\nUm Admin consegue reiniciar a execução para tratar retrabalho sem apagar o ciclo registrado.',
           ),
         ],
       },
@@ -269,7 +268,12 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'controle/pendencias',
             'Pendências e motivo de parada',
-            'O usuário PCP:\nAbre uma OS parada.\nInforma o motivo da parada.\nInforma desde quando ela está parada.\nInforma quem precisa tomar uma providência para o serviço continuar.',
+            'O usuário PCP:\nAbre uma OS parada.\nInforma o motivo da parada.\nInforma desde quando ela está parada.\nInforma quem precisa tomar uma providência para o serviço continuar.\nRegistra o próximo passo necessário para a OS avançar.',
+          ),
+          feature(
+            'controle/fila',
+            'Acompanhamento e encaminhamento da fila',
+            'A fila identifica o responsável atual por cada OS quando atribuído.\nO PCP consegue encaminhar uma OS para um mecânico selecionado pelo nome.\nFiltros permitem acompanhar etapa, status, decisão do orçamento e finalização.',
           ),
           feature(
             'pcp/prazos',
@@ -313,7 +317,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'comercial/orcamento-minimo',
             'Revisão comercial do orçamento',
-            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário antes do envio ao cliente.',
+            'O comercial revisa o orçamento montado pelo PCP na V0, ajustando serviços e valores quando necessário antes do envio ao cliente.\nO orçamento revisado pode ser impresso em PDF para apresentação ao cliente.',
             'Planejada',
             [],
             'features/comercial/revisao-orcamento',
@@ -381,6 +385,11 @@ export const ROADMAP: RoadmapVersion[] = [
             'Anexos e documentos',
             'Arquivos importantes podem ser associados à OS e consultados junto das demais informações do serviço.',
             'Em andamento',
+          ),
+          feature(
+            'finalizacao/relatorio-pdf',
+            'Resumo final imprimível da OS',
+            'O sistema gera um resumo final imprimível da OS.\nO resumo contém os dados principais da OS, do cliente e do equipamento.\nO resumo descreve o trabalho efetivamente realizado, sem se limitar ao orçamento aprovado.',
           ),
           feature(
             'finalizacao/relatorio-tecnico',

@@ -183,20 +183,23 @@ export function RoadmapView() {
     const totalFeatures = version.areas.reduce((total, area) => total + area.features.length, 0);
     const delivered: string[] = [];
     const inProgress: string[] = [];
+    let totalFeatureProgress = 0;
 
     version.areas.forEach((area) => {
       area.features.forEach((feature) => {
         const isDelivered = feature.state === 'Concluída';
+        const totalCriteria = feature.acceptance.split('\n').length;
+        const featureProgress = isDelivered ? 1 : totalCriteria > 0 ? feature.completedAcceptanceCriteria.length / totalCriteria : 0;
+
+        totalFeatureProgress += featureProgress;
 
         if (isDelivered) delivered.push(feature.title);
         else if (feature.state === 'Em andamento') inProgress.push(feature.title);
       });
     });
 
-    const workedFeatures = delivered.length + inProgress.length;
-
     return {
-      actualPercentage: Math.round((workedFeatures / totalFeatures) * 100),
+      actualPercentage: totalFeatures > 0 ? Math.round((totalFeatureProgress / totalFeatures) * 100) : 0,
       delivered,
       inProgress,
       expectedPercentage: Math.min(
