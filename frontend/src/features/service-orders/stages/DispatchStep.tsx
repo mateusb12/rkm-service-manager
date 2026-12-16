@@ -228,6 +228,15 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
             </span>
           </div>
 
+          <div className="service-entry-warranty-action-wrap">
+            <button className="service-entry-warranty-action" type="button" disabled>
+              <span className="service-entry-warranty-action-image" aria-hidden="true">
+                <img src="/assets/garantia.png" alt="" />
+              </span>
+              <span>Acionar garantia</span>
+            </button>
+          </div>
+
           <footer className="service-entry-warranty-footer">
             <span>
               <UserRound size={15} />

@@ -2890,6 +2890,43 @@ html.dark .service-entry-warranty-card.is-urgent {
   border-radius: 50%;
   background: var(--warranty-accent);
 }
+.service-entry-warranty-action-wrap {
+  display: flex;
+  justify-content: center;
+}
+.service-entry-warranty-action {
+  display: flex;
+  width: min(100%, 300px);
+  min-height: 300px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--zenit-color-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--zenit-color-surface), transparent 12%);
+  color: var(--zenit-color-text);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  opacity: 1;
+}
+.service-entry-warranty-action:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.service-entry-warranty-action-image {
+  display: flex;
+  width: 210px;
+  height: 210px;
+  align-items: center;
+  justify-content: center;
+}
+.service-entry-warranty-action-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .service-entry-warranty-footer {
   justify-content: space-between;
   gap: 12px;
