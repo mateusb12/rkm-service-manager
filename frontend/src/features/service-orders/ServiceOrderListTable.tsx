@@ -72,40 +72,41 @@ export const ServiceOrderListTable = ({ items, loading, onOpen, selectedId, rend
     );
   }
 
+  const sortedItems = [...items].sort((left, right) => orderNumberCollator.compare(right.id.replace(/\s+/g, ''), left.id.replace(/\s+/g, '')));
+
   return (
-    <div className="overflow-x-auto">
-      <table className="dashboard-services-table w-full table-fixed text-sm">
-        <thead>
-          <tr className="text-slate-400 text-xs uppercase tracking-wide">
-            {[
-              { label: 'OS / Laudo', className: 'dashboard-order-column' },
-              { label: 'Cliente', className: 'dashboard-client-column' },
-              { label: 'Equipamento', className: 'dashboard-equipment-column' },
-              { label: 'Foto', className: 'dashboard-photo-column' },
-              { label: 'Vendedor', className: 'dashboard-seller-column' },
-              { label: 'Data', className: 'dashboard-date-column' },
-              { label: 'Idade', className: 'dashboard-age-column' },
-              { label: 'Etapa', className: 'dashboard-stage-column' },
-              { label: 'Status', className: 'dashboard-status-column' },
-              ...(renderActions ? [{ label: 'Ações', className: 'dashboard-actions-column' }] : []),
-            ].map(({ label, className }) => (
-              <th key={label} className={`text-left font-medium px-5 py-3 ${className}`}>
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {items.length === 0 && (
-            <tr>
-              <td colSpan={renderActions ? 10 : 9} className="px-5 py-10 text-center text-sm text-slate-500">
-                {emptyMessage || 'Nenhuma OS cadastrada ainda.'}
-              </td>
+    <>
+      <div className="dashboard-orders-desktop overflow-x-auto">
+        <table className="dashboard-services-table w-full table-fixed text-sm">
+          <thead>
+            <tr className="text-slate-400 text-xs uppercase tracking-wide">
+              {[
+                { label: 'OS / Laudo', className: 'dashboard-order-column' },
+                { label: 'Cliente', className: 'dashboard-client-column' },
+                { label: 'Equipamento', className: 'dashboard-equipment-column' },
+                { label: 'Foto', className: 'dashboard-photo-column' },
+                { label: 'Vendedor', className: 'dashboard-seller-column' },
+                { label: 'Data', className: 'dashboard-date-column' },
+                { label: 'Idade', className: 'dashboard-age-column' },
+                { label: 'Etapa', className: 'dashboard-stage-column' },
+                { label: 'Status', className: 'dashboard-status-column' },
+                ...(renderActions ? [{ label: 'Ações', className: 'dashboard-actions-column' }] : []),
+              ].map(({ label, className }) => (
+                <th key={label} className={`text-left font-medium px-5 py-3 ${className}`}>
+                  {label}
+                </th>
+              ))}
             </tr>
-          )}
-          {[...items]
-            .sort((left, right) => orderNumberCollator.compare(right.id.replace(/\s+/g, ''), left.id.replace(/\s+/g, '')))
-            .map((item) => (
+          </thead>
+          <tbody>
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={renderActions ? 10 : 9} className="px-5 py-10 text-center text-sm text-slate-500">
+                  {emptyMessage || 'Nenhuma OS cadastrada ainda.'}
+                </td>
+              </tr>
+            )}
+            {sortedItems.map((item) => (
               <tr
                 key={item.id}
                 className={`cursor-pointer border-t border-rkmborder hover:bg-rkmcard2/40 transition${selectedId === item.entryId ? ' is-selected' : ''}`}
@@ -158,28 +159,91 @@ export const ServiceOrderListTable = ({ items, loading, onOpen, selectedId, rend
                 )}
               </tr>
             ))}
-          {onCreate && (
-            <tr
-              className="service-entry-add-row"
-              tabIndex={0}
-              onClick={onCreate}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onCreate();
-                }
-              }}
-            >
-              <td colSpan={renderActions ? 10 : 9}>
-                <span className="service-entry-add-label">
-                  <Plus size={16} aria-hidden="true" />
-                  Adicionar nova OS
-                </span>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+            {onCreate && (
+              <tr
+                className="service-entry-add-row"
+                tabIndex={0}
+                onClick={onCreate}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onCreate();
+                  }
+                }}
+              >
+                <td colSpan={renderActions ? 10 : 9}>
+                  <span className="service-entry-add-label">
+                    <Plus size={16} aria-hidden="true" />
+                    Adicionar nova OS
+                  </span>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="dashboard-orders-mobile">
+        {sortedItems.map((item) => (
+          <article key={item.id} className={`dashboard-order-card${selectedId === item.entryId ? ' is-selected' : ''}`}>
+            <div className="dashboard-order-card-header">
+              <button
+                type="button"
+                className="dashboard-order-card-open"
+                aria-label={`Abrir OS ${item.id}`}
+                aria-current={selectedId === item.entryId ? 'true' : undefined}
+                onClick={() => onOpen(item)}
+              >
+                <span className="dashboard-order-card-id">{item.id}</span>
+                <StatusTag status={item.status} className="table-tag table-status" />
+              </button>
+              <ServicePhotoCell photo={item.arrivalPhoto} />
+            </div>
+            <button type="button" className="dashboard-order-card-main" aria-label={`Abrir detalhes da OS ${item.id}`} onClick={() => onOpen(item)}>
+              <div className="dashboard-order-card-client">
+                <RainbowBadge colorKey={item.client} className="dashboard-client-badge">
+                  {item.client}
+                </RainbowBadge>
+              </div>
+              <div className="dashboard-order-card-equipment" title={item.equipment}>
+                {item.equipment}
+              </div>
+              <div className="dashboard-order-card-meta">
+                <div>
+                  <span>Vendedor</span>
+                  <strong>{item.seller}</strong>
+                </div>
+                <div>
+                  <span>Data</span>
+                  <strong>{item.date}</strong>
+                </div>
+                <div>
+                  <span>Idade</span>
+                  <strong>{item.age}</strong>
+                </div>
+              </div>
+              <div className="dashboard-order-card-stage">
+                <div className="dashboard-mini-stepper" role="img" aria-label={`Etapa ${item.step} de ${item.stepTotal}: ${item.stageLabel}`}>
+                  {Array.from({ length: item.stepTotal }, (_, index) => (
+                    <span
+                      key={index}
+                      className={`dashboard-mini-stepper-dot${index + 1 < item.step ? ' is-complete' : ''}${index + 1 === item.step ? ` is-current is-current-step-${item.step}` : ''}`}
+                    />
+                  ))}
+                </div>
+                <span>{item.stageLabel}</span>
+              </div>
+            </button>
+            {renderActions && <div className="dashboard-order-card-actions">{renderActions(item)}</div>}
+          </article>
+        ))}
+        {items.length === 0 && <div className="px-5 py-10 text-center text-sm text-slate-500">{emptyMessage || 'Nenhuma OS cadastrada ainda.'}</div>}
+        {onCreate && (
+          <button type="button" className="dashboard-order-card-create" onClick={onCreate}>
+            <Plus size={16} aria-hidden="true" />
+            Adicionar nova OS
+          </button>
+        )}
+      </div>
+    </>
   );
 };

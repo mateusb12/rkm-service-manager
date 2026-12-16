@@ -350,6 +350,9 @@ select.rkm-input {
 .dashboard-order-column {
   width: 14%;
 }
+.dashboard-orders-mobile {
+  display: none;
+}
 .dashboard-client-column {
   width: 12%;
 }
@@ -1231,6 +1234,173 @@ label.rkm-check input {
   }
   .dashboard-services-table {
     min-width: 0;
+  }
+  .dashboard-orders-desktop {
+    display: none;
+  }
+  .dashboard-orders-mobile {
+    display: grid;
+    gap: 10px;
+    padding: 10px;
+  }
+  .dashboard-order-card {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--rkm-border, #1e3550);
+    border-radius: 10px;
+    background: rgba(15, 33, 56, 0.62);
+    cursor: pointer;
+    transition:
+      border-color 0.14s ease,
+      background 0.14s ease;
+  }
+  .dashboard-order-card:hover,
+  .dashboard-order-card:focus-within {
+    border-color: rgba(96, 165, 250, 0.65);
+  }
+  .dashboard-order-card-main {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .dashboard-order-card-main:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .dashboard-order-card.is-selected {
+    border-color: #60a5fa;
+    background: rgba(30, 64, 110, 0.6);
+  }
+  .dashboard-order-card-header,
+  .dashboard-order-card-client {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dashboard-order-card-open {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .dashboard-order-card-open:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  .dashboard-order-card-id {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #f1f5f9;
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .dashboard-order-card .table-status {
+    min-width: 0;
+    max-width: 52%;
+    margin: 0;
+    white-space: normal;
+    text-align: center;
+  }
+  .dashboard-order-card-client .dashboard-client-badge {
+    width: auto;
+    max-width: calc(100% - 54px);
+    margin: 0;
+  }
+  .dashboard-order-card-client .dashboard-service-photo-button {
+    width: 48px;
+    height: 42px;
+    flex: 0 0 48px;
+  }
+  .dashboard-order-card-equipment {
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-order-card-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(71, 105, 141, 0.35);
+  }
+  .dashboard-order-card-meta > div {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+  .dashboard-order-card-meta span {
+    color: #647f9f;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .dashboard-order-card-meta strong {
+    overflow-wrap: anywhere;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .dashboard-order-card-stage {
+    display: grid;
+    gap: 6px;
+  }
+  .dashboard-order-card-stage > span {
+    color: #94a3b8;
+    font-size: 11px;
+  }
+  .dashboard-order-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(71, 105, 141, 0.35);
+  }
+  .dashboard-order-card-create {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px dashed rgba(96, 165, 250, 0.45);
+    border-radius: 9px;
+    background: transparent;
+    color: #93c5fd;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card {
+    border-color: #cbd5e1;
+    background: #fff;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card.is-selected {
+    border-color: #60a5fa;
+    background: #eff6ff;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card-id,
+  html:not(.dark) .app-shell .dashboard-order-card-equipment,
+  html:not(.dark) .app-shell .dashboard-order-card-meta strong {
+    color: #334155;
   }
 }
 .operations-header {
