@@ -2630,6 +2630,7 @@ html:not(.dark) .app-shell .bench-actions-menu button:hover {
 }
 html.dark .service-entry-warranty-card.is-active {
   --warranty-accent: #34d399;
+  --warranty-bar: #059669;
 }
 html.dark .service-entry-warranty-card.is-soon {
   --warranty-accent: #fbbf24;
@@ -2694,60 +2695,65 @@ html.dark .service-entry-warranty-card.is-urgent {
   min-width: 0;
   padding-top: 6px;
 }
-.service-entry-warranty-months,
 .service-entry-warranty-endpoints {
   position: relative;
   display: flex;
   justify-content: space-between;
 }
-.service-entry-warranty-months {
-  height: 20px;
-  margin-bottom: 8px;
-  color: var(--zenit-color-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.service-entry-warranty-months span {
-  position: absolute;
-  overflow: hidden;
-  max-width: 35%;
-  text-align: center;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
 .service-entry-warranty-track {
   position: relative;
-  height: 11px;
+  padding-bottom: 10px;
   overflow: visible;
-  border-radius: 999px;
-  background: var(--warranty-soft);
 }
-.service-entry-warranty-elapsed {
+.service-entry-warranty-month-segments {
+  display: flex;
+  gap: 4px;
+  height: 26px;
+}
+.service-entry-warranty-month-segment {
+  position: relative;
+  display: block;
+  flex: 0 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--warranty-bar, var(--warranty-accent));
+}
+.service-entry-warranty-month-segment > i {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: rgba(100, 116, 139, 0.32);
+  background: rgba(100, 116, 139, 0.72);
 }
-.service-entry-warranty-remaining-bar {
+.service-entry-warranty-month-segment > b {
   position: absolute;
-  inset-block: 0;
-  border-radius: inherit;
-  background: var(--warranty-accent);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
 }
-.service-entry-warranty-divider {
+.service-entry-warranty-ticks {
+  position: relative;
+  height: 9px;
+}
+.service-entry-warranty-ticks i {
   position: absolute;
-  z-index: 1;
   top: 0;
-  bottom: 0;
+  height: 4px;
   width: 1px;
-  background: color-mix(in srgb, var(--zenit-color-surface), var(--zenit-color-muted) 40%);
+  background: var(--zenit-color-muted);
+  opacity: 0.55;
+}
+.service-entry-warranty-ticks i.is-major {
+  height: 8px;
+  opacity: 0.9;
 }
 .service-entry-warranty-today {
   position: absolute;
   z-index: 2;
-  top: -5px;
-  height: 21px;
+  top: -4px;
+  height: 30px;
   width: 2px;
   background: var(--zenit-color-text);
   transform: translateX(-50%);
@@ -2764,7 +2770,7 @@ html.dark .service-entry-warranty-card.is-urgent {
   transform: translateX(-50%);
 }
 .service-entry-warranty-endpoints {
-  margin-top: 9px;
+  margin-top: 3px;
   color: var(--zenit-color-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -2774,6 +2780,115 @@ html.dark .service-entry-warranty-card.is-urgent {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.service-entry-warranty-calendars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.service-entry-warranty-calendar {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--zenit-color-border);
+  border-radius: 9px;
+}
+.service-entry-warranty-calendar h3 {
+  margin: 0 0 9px;
+  color: var(--zenit-color-text);
+  font-size: var(--font-sm);
+  font-weight: 650;
+}
+.service-entry-warranty-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.service-entry-warranty-calendar-grid > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 29px;
+}
+.service-entry-warranty-calendar-grid > .is-weekday {
+  height: 23px;
+  color: var(--zenit-color-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+.service-entry-warranty-calendar-day {
+  color: var(--zenit-color-text);
+}
+.service-entry-warranty-calendar-day.is-outside {
+  color: var(--zenit-color-muted);
+  opacity: 0.35;
+}
+.service-entry-warranty-calendar-day.is-elapsed::before,
+.service-entry-warranty-calendar-day.is-remaining::before {
+  position: absolute;
+  z-index: 0;
+  inset: 3px -1px;
+  content: '';
+  background: rgba(100, 116, 139, 0.2);
+}
+.service-entry-warranty-calendar-day.is-remaining::before {
+  background: var(--warranty-soft);
+}
+.service-entry-warranty-calendar-day.is-start::before,
+.service-entry-warranty-calendar-day.is-end::before {
+  inset-inline: 0;
+  border-radius: 999px;
+  background: var(--warranty-accent);
+}
+.service-entry-warranty-calendar-day.is-start:not(.is-end)::before {
+  border-radius: 999px 0 0 999px;
+}
+.service-entry-warranty-calendar-day.is-end:not(.is-start)::before {
+  border-radius: 0 999px 999px 0;
+}
+.service-entry-warranty-calendar-day.is-today {
+  z-index: 1;
+  outline: 2px solid var(--zenit-color-text);
+  outline-offset: -2px;
+  border-radius: 999px;
+}
+.service-entry-warranty-legend,
+.service-entry-warranty-legend span {
+  display: flex;
+  align-items: center;
+}
+.service-entry-warranty-legend {
+  flex-wrap: wrap;
+  gap: 9px 18px;
+  color: var(--zenit-color-muted);
+  font-size: var(--font-xs);
+}
+.service-entry-warranty-legend span {
+  gap: 6px;
+}
+.service-entry-warranty-legend i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--zenit-color-border);
+  border-radius: 3px;
+}
+.service-entry-warranty-legend i.is-elapsed {
+  background: rgba(100, 116, 139, 0.3);
+}
+.service-entry-warranty-legend i.is-remaining {
+  background: var(--warranty-soft);
+}
+.service-entry-warranty-legend i.is-today {
+  border: 2px solid var(--zenit-color-text);
+  border-radius: 50%;
+}
+.service-entry-warranty-legend i.is-endpoint {
+  border-color: var(--warranty-accent);
+  border-radius: 50%;
+  background: var(--warranty-accent);
 }
 .service-entry-warranty-footer {
   justify-content: space-between;
@@ -2802,8 +2917,17 @@ html.dark .service-entry-warranty-card.is-urgent {
   .service-entry-warranty-expiry strong {
     font-size: var(--font-base);
   }
-  .service-entry-warranty-months {
-    font-size: 9px;
+  .service-entry-warranty-month-segments {
+    height: 24px;
+  }
+  .service-entry-warranty-ticks i:not(.is-major) {
+    display: none;
+  }
+  .service-entry-warranty-calendar {
+    padding: 9px;
+  }
+  .service-entry-warranty-calendar-grid > span {
+    height: 26px;
   }
   .service-entry-warranty-endpoints {
     font-size: 10px;

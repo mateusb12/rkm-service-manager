@@ -5,6 +5,7 @@ import { ServiceEntrySection } from './common';
 const WARRANTY_DAYS = 90;
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const ptBrMonth = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
+const ptBrMonthYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 const ptBrDateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
 
 const clampPercent = (value) => Math.min(100, Math.max(0, value));
@@ -29,12 +30,59 @@ const getWarrantyMonths = (start, end) => {
       months.push({
         key: `${cursor.getFullYear()}-${cursor.getMonth()}`,
         label: ptBrMonth.format(cursor).replace('.', '').toLocaleUpperCase('pt-BR'),
+        segmentStart,
+        segmentEnd,
+        duration: segmentEnd - segmentStart,
         start: clampPercent(((segmentStart - start.getTime()) / (end.getTime() - start.getTime())) * 100),
         end: clampPercent(((segmentEnd - start.getTime()) / (end.getTime() - start.getTime())) * 100),
       });
     cursor.setMonth(cursor.getMonth() + 1);
   }
 
+  return months;
+};
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const getWarrantyCalendarMonths = (start, end, now) => {
+  const months = [];
+  const cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+  const lastMonth = new Date(end.getFullYear(), end.getMonth(), 1);
+  const coverageStart = startOfDay(start);
+  const coverageEnd = startOfDay(end);
+  const today = startOfDay(now);
+
+  while (cursor <= lastMonth) {
+    const first = new Date(cursor);
+    const offset = first.getDay();
+    const gridStart = new Date(first);
+    gridStart.setDate(first.getDate() - offset);
+    const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil((offset + daysInMonth) / 7);
+    const days = Array.from({ length: weeks * 7 }, (_, index) => {
+      const date = new Date(gridStart);
+      date.setDate(gridStart.getDate() + index);
+      const covered = date >= coverageStart && date <= coverageEnd;
+      const elapsed = covered && date < today;
+      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+      return {
+        key,
+        day: date.getDate(),
+        inMonth: date.getMonth() === first.getMonth(),
+        covered,
+        elapsed,
+        isStart: date.getTime() === coverageStart.getTime(),
+        isEnd: date.getTime() === coverageEnd.getTime(),
+        isToday: date.getTime() === today.getTime(),
+        weekday: date.getDay(),
+      };
+    });
+    months.push({
+      key: `${first.getFullYear()}-${first.getMonth()}`,
+      title: ptBrMonthYear.format(first).replace(/^./, (letter) => letter.toLocaleUpperCase('pt-BR')),
+      weeks: Array.from({ length: weeks }, (_, index) => days.slice(index * 7, index * 7 + 7)),
+    });
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
   return months;
 };
 
@@ -58,8 +106,13 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
     ? clampPercent(((now.getTime() - deliveryDate.getTime()) / (warrantyEnd.getTime() - deliveryDate.getTime())) * 100)
     : 0;
   const months = validDeliveryDate ? getWarrantyMonths(deliveryDate, warrantyEnd) : [];
+  const calendarMonths = validDeliveryDate ? getWarrantyCalendarMonths(deliveryDate, warrantyEnd, now) : [];
+  const ticks = Array.from({ length: WARRANTY_DAYS + 1 }, (_, day) => ({
+    day,
+    major: day % 7 === 0 || day === WARRANTY_DAYS,
+    position: (day / WARRANTY_DAYS) * 100,
+  }));
   const todayPosition = clampPercent(progress);
-  const monthStyle = (month) => ({ left: `${(month.start + month.end) / 2}%` });
 
   return (
     <ServiceEntrySection title="Garantia" description="Acompanhe os 90 dias de garantia a partir da entrada da OS em Entrega.">
@@ -94,32 +147,85 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition }) => {
             className="service-entry-warranty-timeline"
             aria-label={`Período da garantia: ${formatWarrantyDate(deliveryDate)} a ${formatWarrantyDate(warrantyEnd)}`}
           >
-            <div className="service-entry-warranty-months" aria-hidden="true">
-              {months.map((month) => (
-                <span key={month.key} style={monthStyle(month)}>
-                  {month.label}
-                </span>
-              ))}
-            </div>
             <div className="service-entry-warranty-track">
-              <div className="service-entry-warranty-elapsed" style={{ width: `${warrantyActive ? progress : 100}%` }} />
-              {warrantyActive && (
-                <div className="service-entry-warranty-remaining-bar" style={{ left: `${progress}%`, width: `${100 - progress}%` }} />
-              )}
-              {months.slice(1).map((month) => (
-                <i className="service-entry-warranty-divider" key={month.key} style={{ left: `${month.start}%` }} />
-              ))}
-              {warrantyActive && <div className="service-entry-warranty-today" style={{ left: `${todayPosition}%` }} />}
-              {warrantyActive && (
-                <span className="service-entry-warranty-today-label" style={{ left: `clamp(18px, ${todayPosition}%, calc(100% - 18px))` }}>
-                  Hoje
-                </span>
-              )}
+              <div className="service-entry-warranty-month-segments" aria-hidden="true">
+                {months.map((month) => {
+                  const elapsedWithinMonth = clampPercent(
+                    ((Math.min(now.getTime(), month.segmentEnd) - month.segmentStart) / (month.duration || 1)) * 100,
+                  );
+                  return (
+                    <span className="service-entry-warranty-month-segment" key={month.key} style={{ flexGrow: month.duration }}>
+                      <i style={{ width: `${warrantyActive ? elapsedWithinMonth : 100}%` }} />
+                      <b>{month.label}</b>
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="service-entry-warranty-ticks" aria-hidden="true">
+                {ticks.map((tick) => (
+                  <i key={tick.day} className={tick.major ? 'is-major' : ''} style={{ left: `${tick.position}%` }} />
+                ))}
+              </div>
+              <div className="service-entry-warranty-today" style={{ left: `${todayPosition}%` }} />
+              <span className="service-entry-warranty-today-label" style={{ left: `clamp(18px, ${todayPosition}%, calc(100% - 18px))` }}>
+                Hoje
+              </span>
             </div>
             <div className="service-entry-warranty-endpoints">
               <span title={ptBrDateTime.format(deliveryDate)}>{formatWarrantyDate(deliveryDate)}</span>
               <span title={ptBrDateTime.format(warrantyEnd)}>{formatWarrantyDate(warrantyEnd)}</span>
             </div>
+          </div>
+
+          <div className="service-entry-warranty-calendars" aria-label="Calendários do período de garantia">
+            {calendarMonths.map((month) => (
+              <section className="service-entry-warranty-calendar" key={month.key}>
+                <h3>{month.title}</h3>
+                <div className="service-entry-warranty-calendar-grid">
+                  {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((day, index) => (
+                    <span className="is-weekday" key={`${day}-${index}`}>
+                      {day}
+                    </span>
+                  ))}
+                  {month.weeks.flat().map((day) => (
+                    <span
+                      key={day.key}
+                      className={[
+                        'service-entry-warranty-calendar-day',
+                        !day.inMonth && 'is-outside',
+                        day.covered && (day.elapsed ? 'is-elapsed' : 'is-remaining'),
+                        day.isStart && 'is-start',
+                        day.isEnd && 'is-end',
+                        day.isToday && 'is-today',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {day.day}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+
+          <div className="service-entry-warranty-legend">
+            <span>
+              <i className="is-elapsed" />
+              Período decorrido
+            </span>
+            <span>
+              <i className="is-remaining" />
+              Dias restantes
+            </span>
+            <span>
+              <i className="is-today" />
+              Hoje
+            </span>
+            <span>
+              <i className="is-endpoint" />
+              Início e vencimento
+            </span>
           </div>
 
           <footer className="service-entry-warranty-footer">
