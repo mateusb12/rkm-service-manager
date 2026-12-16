@@ -2,8 +2,10 @@ services:
   postgres-tunnel:
     image: alpine:3.22
     entrypoint: ["/bin/sh", "/usr/local/bin/rkm-ssh-tunnel"]
-    ports:
-      - "127.0.0.1:15434:15432"
+    dns:
+      - 1.1.1.1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       SSH_AUTH_SOCK: /run/ssh-agent
       RKM_PG_PRIVATE_IP: 172.16.1.5
@@ -20,14 +22,25 @@ services:
         source: ./docker/ssh-tunnel/entrypoint.sh
         target: /usr/local/bin/rkm-ssh-tunnel
         read_only: true
+      - type: bind
+        source: ./docker/ssh-tunnel/postgres-ready.sh
+        target: /usr/local/bin/rkm-postgres-ready
+        read_only: true
+      - type: volume
+        source: rkm_tunnel_state
+        target: /run/rkm-tunnel
     healthcheck:
-      test: ["CMD-SHELL", "nc -z 127.0.0.1 15432"]
+      test:
+        - CMD-SHELL
+        - 'if [ "$$(cat /run/rkm-tunnel/mode)" = systemd ]; then /bin/sh /usr/local/bin/rkm-postgres-ready host.docker.internal 15434; else /bin/sh /usr/local/bin/rkm-postgres-ready 127.0.0.1 15432; fi'
       interval: 2s
       timeout: 2s
       retries: 30
     restart: unless-stopped
 
   backend:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres-tunnel:
         condition: service_healthy
@@ -36,18 +49,27 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must point to the Hostinger PostgreSQL instance}
       DEV_METRICS_DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must point to the Hostinger PostgreSQL instance}
       DB_PATH: ""
-    volumes: !reset []
+    volumes:
+      - type: volume
+        source: rkm_tunnel_state
+        target: /run/rkm-tunnel
+        read_only: true
     command:
       - /bin/sh
       - -c
       - >-
+        if [ "$$(cat /run/rkm-tunnel/mode)" = systemd ]; then RKM_DB_HOST=host.docker.internal; RKM_DB_PORT=15434;
+        else RKM_DB_HOST=postgres-tunnel; RKM_DB_PORT=15432; fi;
         export DATABASE_URL=$$(printf '%s' "$$DATABASE_URL" | sed -E
-        's#(://[^@]+@)[^:/]+(:[0-9]+)?/#\1postgres-tunnel:15432/#');
+        "s#(://[^@]+@)[^:/]+(:[0-9]+)?/#\1$${RKM_DB_HOST}:$${RKM_DB_PORT}/#");
         export DEV_METRICS_DATABASE_URL=$$(printf '%s' "$$DEV_METRICS_DATABASE_URL" | sed -E
-        's#(://[^@]+@)[^:/]+(:[0-9]+)?/#\1postgres-tunnel:15432/#');
+        "s#(://[^@]+@)[^:/]+(:[0-9]+)?/#\1$${RKM_DB_HOST}:$${RKM_DB_PORT}/#");
         exec uv run --no-sync flask --app app:app run --host=0.0.0.0 --port=8787
 
   frontend:
     volumes:
       - ${HOME}/.wakatime.cfg:/root/.wakatime.cfg:ro
       - ${HOME}/.secrets.env:/root/.secrets.env:ro
+
+volumes:
+  rkm_tunnel_state:

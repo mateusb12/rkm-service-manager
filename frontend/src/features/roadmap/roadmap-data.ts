@@ -34,7 +34,8 @@ const LOCAL_ONLY_ROADMAP_V4: RoadmapVersion | null = import.meta.env.DEV
       ],
       title: 'Gestão e avisos',
       question: 'Como melhorar o desempenho da oficina?',
-      description: 'Identificar gargalos, acompanhar indicadores e alertar sobre situações que exigem atenção.',
+      description:
+        'Acompanhar OS atrasadas ou paradas, gargalos, prazo previsto e realizado, tempo por etapa, indicadores, alertas e treinamentos próximos do vencimento.',
       areas: [
         {
           id: 'pcp',
@@ -72,21 +73,21 @@ const LOCAL_ONLY_ROADMAP_V4: RoadmapVersion | null = import.meta.env.DEV
 export const ROADMAP: RoadmapVersion[] = [
   {
     id: 'V0',
-    title: 'Sistema básico',
-    question: 'Onde está o serviço?',
+    title: 'Ciclo operacional',
+    question: 'Uma OS normal de cilindro consegue entrar e sair da oficina pelo sistema?',
     questions: [
-      'Onde está a peça agora?',
-      'A peça está com qual mecânico?',
-      'O serviço já começou ou está parado? Por quê?',
-      'Qual é a previsão de conclusão?',
-      'A OS já foi finalizada?',
+      'A OS foi recebida e identificada?',
+      'O orçamento foi aprovado?',
+      'O serviço básico foi executado?',
+      'A OS foi entregue e finalizada?',
     ],
-    description: 'Receber, acompanhar e finalizar uma OS do começo ao fim.',
+    description:
+      'Executar o ciclo normal de uma OS de cilindro, da entrada à finalização. Exceções, retrabalho, garantia e aprofundamentos operacionais pertencem às versões seguintes. Escopo congelado.',
     areas: [
       {
         id: 'pcp',
         title: 'PCP',
-        objective: 'Receber a peça, abrir a OS e acompanhar sua situação atual.',
+        objective: 'Receber a peça, abrir a OS e encaminhá-la pelo fluxo normal.',
         features: [
           feature(
             'pcp/clientes',
@@ -105,7 +106,7 @@ export const ROADMAP: RoadmapVersion[] = [
           feature(
             'pcp/fila',
             'Encaminhamento da OS ao mecânico',
-            'O PCP consegue encaminhar uma OS para um mecânico pelo nome e consultar as OS em andamento.\nConsegue identificar a situação atual, com quem a OS está e se o serviço já começou.\nO filtro “Andamento” inclui OS nas etapas de recebimento, identificação ou desmontagem.\nO filtro “Aprovadas” inclui OS cujo orçamento foi aprovado pelo cliente.\nO filtro “Reprovadas” inclui OS cujo orçamento foi recusado pelo cliente; o rótulo “Bloqueadas” não é usado para representar essa decisão.\nO filtro “Pendente” identifica OS com estoque incompleto.\nO filtro “Finalizado” identifica serviços concluídos que aguardam entrega ao cliente.\nA navegação lateral continua visível e utilizável em telas responsivas.\nEm dispositivo móvel, o usuário consegue abrir a câmera e anexar uma foto à OS.',
+            'O PCP consegue localizar e acompanhar a situação atual da OS, identificar o responsável e encaminhá-la para o mecânico pelo nome.\nOs filtros básicos permitem acompanhar o andamento, a decisão do orçamento e a finalização da OS.\nResponsividade, câmera e outros critérios acessórios não definem o gate conceitual desta feature.',
             'Em andamento',
             [0, 1],
           ),
@@ -130,8 +131,8 @@ export const ROADMAP: RoadmapVersion[] = [
         features: [
           feature(
             'oficina/diagnostico-minimo',
-            'Preparação da peritagem do cilindro',
-            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações e medidas.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem é selecionado na etapa 3, junto ao registro da desmontagem.\nCada componente não conforme tem campos separados para diagnóstico e solução. Em Vedação, a solução aceita vários itens em linhas separadas.',
+            'Desmontagem e peritagem mínima',
+            'A oficina identifica o equipamento e seleciona um usuário ativo com perfil Mecânico como responsável pela desmontagem.\nNa V0, a peritagem começa validando o fluxo para cilindros, com uma lista simples de componentes e campos manuais para observações.\nA implementação não exige regras automáticas, interpretação do diagnóstico ou checklist técnico detalhado para outros equipamentos.\nO responsável pela desmontagem é selecionado na etapa 3, junto ao registro da desmontagem.\nCada componente não conforme tem campos separados para diagnóstico e solução. Em Vedação, a solução aceita vários itens em linhas separadas.',
             'Em andamento',
             [0, 1, 2, 3, 4],
             'features/pcp/fila',
@@ -171,34 +172,6 @@ export const ROADMAP: RoadmapVersion[] = [
         ],
       },
       {
-        id: 'admin',
-        title: 'Administração',
-        objective: 'Gerenciar os usuários que acessam o sistema.',
-        features: [
-          feature(
-            'admin/usuarios',
-            'Gestão de usuários',
-            'O administrador consegue cadastrar, consultar, editar e desativar usuários do sistema.\nCada funcionário possui seu próprio login e um perfil de acesso: Admin, Mecânico, PCP, Comercial ou Supervisor de oficina.\nO perfil Supervisor de oficina pode ser atribuído a um usuário.\nUsuários ativos com perfil Mecânico ficam disponíveis para seleção como responsáveis nas telas da oficina.\nNa tela de usuários, cada mecânico fica associado a uma das três bancadas fixas da oficina.\nComo regra temporária, o perfil PCP recebe as mesmas permissões do perfil Admin.',
-            'Em andamento',
-            [0, 1, 2],
-          ),
-        ],
-      },
-      {
-        id: 'arquivos',
-        title: 'Arquivos',
-        objective: 'Disponibilizar um armazenamento centralizado para arquivos enviados pelos usuários.',
-        features: [
-          feature(
-            'arquivos/upload',
-            'Upload de arquivos',
-            'O usuário autenticado consegue enviar um arquivo para o armazenamento do sistema e consultar os metadados do upload.\nO registro informa o nome original, tipo, tamanho, chave de armazenamento, usuário responsável e data do upload.\nNesta versão, o arquivo não precisa estar vinculado a uma OS ou outra entidade do domínio.',
-            undefined,
-            [0, 1, 2],
-          ),
-        ],
-      },
-      {
         id: 'comercial',
         title: 'Comercial',
         objective: 'Manter o cadastro de materiais e serviços com seus preços e unidades.',
@@ -218,14 +191,15 @@ export const ROADMAP: RoadmapVersion[] = [
   {
     id: 'V1',
     questions: [
-      'Qual defeito foi identificado?',
-      'Quais componentes estão danificados?',
-      'O que precisa ser recuperado ou substituído?',
-      'Quais medidas e verificações técnicas foram realizadas?',
+      'O equipamento exige uma peritagem diferente do fluxo básico de cilindros?',
+      'Quais componentes, medidas e intervenções precisam ser detalhados?',
+      'A OS finalizada precisa de uma nova intervenção?',
+      'A intervenção é garantia, retrabalho ou reabertura?',
     ],
-    title: 'Detalhamento',
-    question: 'O que exatamente precisa ser feito?',
-    description: 'Aprofundar a peritagem, identificar componentes e registrar as intervenções necessárias.',
+    title: 'Cobertura operacional',
+    question: 'O sistema consegue lidar com os casos reais que fogem do happy path básico?',
+    description:
+      'Ampliar a cobertura para diferentes equipamentos, aprofundar a avaliação técnica e lidar com pós-serviço, exceções e novas intervenções.',
     areas: [
       {
         id: 'oficina',
@@ -254,13 +228,30 @@ export const ROADMAP: RoadmapVersion[] = [
           ),
         ],
       },
+      {
+        id: 'finalizacao',
+        title: 'Finalização',
+        objective: 'Tratar garantia e novas intervenções preservando o ciclo original.',
+        features: [
+          feature(
+            'finalizacao/garantia',
+            'Garantia da OS',
+            'Uma OS finalizada informa se ainda está dentro do prazo de garantia de 90 dias.\nUm usuário autorizado consegue acionar a garantia enquanto o prazo estiver vigente.\nA garantia fica vinculada à OS original.\nO acionamento registra data, motivo e responsável.\nO serviço original e seu histórico não são apagados nem sobrescritos.',
+          ),
+          feature(
+            'finalizacao/reabertura',
+            'Reabertura e retrabalho',
+            'Uma OS finalizada pode originar uma nova intervenção sem apagar o ciclo anterior.\nA reabertura registra motivo e responsável.\nA nova intervenção mantém vínculo explícito com a OS/ciclo anterior.\nO histórico permite distinguir claramente serviço original de intervenção posterior.',
+          ),
+        ],
+      },
     ],
   },
 
   {
     id: 'V2',
-    title: 'Controle',
-    question: 'O que está impedindo o serviço de avançar?',
+    title: 'Controle operacional',
+    question: 'O que está impedindo a OS de avançar e quem precisa agir?',
     questions: [
       'O que está faltando para começar ou continuar?',
       'Há quanto tempo essa OS está parada?',
@@ -268,7 +259,7 @@ export const ROADMAP: RoadmapVersion[] = [
       'Qual serviço deve ter prioridade?',
       'Quem precisa aprovar ou liberar a próxima etapa?',
     ],
-    description: 'Gerenciar prioridades, pendências, exceções e aprovações entre os setores.',
+    description: 'Controlar prioridades, prazos, materiais, bloqueios, exceções e liberações da operação.',
     areas: [
       {
         id: 'pcp',
@@ -284,6 +275,11 @@ export const ROADMAP: RoadmapVersion[] = [
             'pcp/prazos',
             'Prazo e prioridade',
             'O PCP acessa uma OS, define sua prioridade e o prazo previsto. Depois, consegue consultar essas informações durante o acompanhamento do serviço.',
+          ),
+          feature(
+            'controle/materiais',
+            'Materiais necessários',
+            'O PCP consegue registrar e consultar os materiais necessários para uma OS e acompanhar se estão disponíveis ou ainda pendentes. A definição de requisição, reserva, baixa de estoque e demais controles será detalhada quando esse fluxo for validado com a RKM.',
           ),
         ],
       },
@@ -329,8 +325,8 @@ export const ROADMAP: RoadmapVersion[] = [
 
   {
     id: 'V3',
-    title: 'Rastreabilidade',
-    question: 'O que aconteceu com essa peça?',
+    title: 'Rastreabilidade e qualidade',
+    question: 'Consigo reconstruir e comprovar tecnicamente tudo que aconteceu com essa OS?',
     questions: [
       'Por quais etapas e responsáveis a peça passou?',
       'O que foi feito e quando?',
@@ -361,11 +357,17 @@ export const ROADMAP: RoadmapVersion[] = [
             'oficina/evidencias',
             'Fotos e evidências por etapa',
             'Fotos e outras evidências podem ser registradas na etapa do serviço em que foram produzidas.',
+            'Em andamento',
           ),
           feature(
             'oficina/testes',
             'Resultados de testes',
             'É possível registrar resultados e observações dos testes realizados antes da liberação do equipamento.',
+          ),
+          feature(
+            'oficina/qualidade',
+            'Decisão de qualidade',
+            'Um usuário autorizado registra a aprovação ou reprovação do serviço.\nUma reprovação pode devolver o serviço para correção.\nA decisão registra o responsável e o momento em que ocorreu.',
           ),
         ],
       },
@@ -378,6 +380,7 @@ export const ROADMAP: RoadmapVersion[] = [
             'finalizacao/anexos',
             'Anexos e documentos',
             'Arquivos importantes podem ser associados à OS e consultados junto das demais informações do serviço.',
+            'Em andamento',
           ),
           feature(
             'finalizacao/relatorio-tecnico',
@@ -394,12 +397,33 @@ export const ROADMAP: RoadmapVersion[] = [
     : []),
 ];
 
+// Capacidades transversais: exibidas fora das versões e excluídas de seus gates/progresso.
+export const FOUNDATION_FEATURES: RoadmapFeature[] = [
+  feature(
+    'admin/usuarios',
+    'Gestão de usuários',
+    'O administrador consegue cadastrar, consultar, editar e desativar usuários do sistema.\nCada funcionário possui seu próprio login e um perfil de acesso: Admin, Mecânico, PCP, Comercial ou Supervisor de oficina.\nO perfil Supervisor de oficina pode ser atribuído a um usuário.\nUsuários ativos com perfil Mecânico ficam disponíveis para seleção como responsáveis nas telas da oficina.\nNa tela de usuários, cada mecânico fica associado a uma das três bancadas fixas da oficina.\nComo regra temporária, o perfil PCP recebe as mesmas permissões do perfil Admin.',
+    'Em andamento',
+    [0, 1, 2],
+  ),
+  feature(
+    'arquivos/upload',
+    'Upload e armazenamento de arquivos',
+    'O usuário autenticado consegue enviar um arquivo para o armazenamento do sistema e consultar os metadados do upload.\nO registro informa o nome original, tipo, tamanho, chave de armazenamento, usuário responsável e data do upload.\nNo escopo atual, o arquivo não precisa estar vinculado a uma OS ou outra entidade do domínio.',
+    undefined,
+    [0, 1, 2],
+  ),
+];
+
 const BRANCH_TOOLTIP_FEATURE_IDS: Record<string, string> = {
   'features/pcp/fila': 'oficina/diagnostico-minimo',
 };
 
 export function getRoadmapFeatureForBranch(branch: string): RoadmapFeature | undefined {
-  const candidates = ROADMAP.flatMap((version) => version.areas.flatMap((area) => area.features.filter((item) => item.branch === branch)));
+  const candidates = [
+    ...ROADMAP.flatMap((version) => version.areas.flatMap((area) => area.features.filter((item) => item.branch === branch))),
+    ...FOUNDATION_FEATURES.filter((item) => item.branch === branch),
+  ];
   const preferredFeatureId = BRANCH_TOOLTIP_FEATURE_IDS[branch];
   return preferredFeatureId ? candidates.find((item) => item.id === preferredFeatureId) : candidates.length === 1 ? candidates[0] : undefined;
 }

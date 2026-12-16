@@ -11,20 +11,20 @@ import { formatDuration } from '../../utils/DurationPicker';
 import type { RoadmapFeature } from './roadmap-model';
 import { RoadmapFeatureCard } from './RoadmapFeatureCard';
 import { RoadmapGanttLocalDev } from './RoadmapGanttLocalDev';
-import { getAreaProjections, getRoadmapFeatureForBranch, ROADMAP } from './roadmap-data';
+import { FOUNDATION_FEATURES, getAreaProjections, getRoadmapFeatureForBranch, ROADMAP } from './roadmap-data';
 
 const COLORS = {
   V0: {
     dot: 'bg-emerald-400 text-emerald-950',
     border: 'border-emerald-400',
     glow: 'shadow-[0_0_15px_3px_rgba(52,211,153,.35)]',
-    name: 'Básico',
+    name: 'Ciclo operacional',
   },
   V1: {
     dot: 'bg-blue-400 text-blue-950',
     border: 'border-blue-400',
     glow: 'shadow-[0_0_15px_3px_rgba(96,165,250,.35)]',
-    name: 'Detalhamento',
+    name: 'Cobertura',
   },
   V2: {
     dot: 'bg-amber-300 text-amber-950',
@@ -36,7 +36,7 @@ const COLORS = {
     dot: 'bg-slate-500 text-white',
     border: 'border-slate-400',
     glow: 'shadow-[0_0_15px_3px_rgba(148,163,184,.3)]',
-    name: 'Rastreabilidade',
+    name: 'Rastreabilidade e qualidade',
   },
   V4: {
     dot: 'bg-violet-400 text-violet-950',
@@ -83,7 +83,6 @@ const V0_MILESTONE_FEATURES: Record<string, string[]> = {
   '2026-10-16': ['pcp/clientes'],
   '2026-10-23': ['pcp/abertura-os'],
   '2026-10-30': ['oficina/diagnostico-minimo'],
-  '2026-11-06': ['admin/usuarios'],
   '2026-11-13': ['pcp/fila'],
   '2026-11-20': ['finalizacao/encerramento', 'finalizacao/relatorio-pdf'],
   '2026-11-27': ['oficina/peritagem-cilindro'],
@@ -139,9 +138,12 @@ export function RoadmapView() {
   React.useEffect(() => {
     if (!localDevelopmentEnabled) return;
 
-    const completedItems = visibleRoadmap.flatMap((entry) =>
-      entry.areas.flatMap((area) => area.features.filter((feature) => feature.state === 'Concluída' || feature.state === 'Em andamento')),
-    );
+    const completedItems = [
+      ...visibleRoadmap.flatMap((entry) =>
+        entry.areas.flatMap((area) => area.features.filter((feature) => feature.state === 'Concluída' || feature.state === 'Em andamento')),
+      ),
+      ...FOUNDATION_FEATURES.filter((feature) => feature.state === 'Concluída' || feature.state === 'Em andamento'),
+    ];
     const controller = new AbortController();
 
     void Promise.allSettled(
@@ -732,6 +734,17 @@ export function RoadmapView() {
             })}
           </div>
         )}
+      </section>
+
+      <section className="rkm-card p-5">
+        <div className="text-xs font-semibold uppercase tracking-widest text-violet-300">Foundation · capacidades transversais</div>
+        <h2 className="mt-1 text-lg font-semibold text-slate-100">Base do sistema</h2>
+        <p className="mt-1 mb-4 text-sm text-slate-400">
+          Autenticação, roles e permissões, usuários, armazenamento, PostgreSQL, thumbnails, responsividade, suporte mobile, câmera e
+          infraestrutura/deploy dão suporte às versões, mas não definem o gate nem o progresso de uma versão funcional. Os cards abaixo preservam os
+          IDs já usados por branches, worklogs e métricas.
+        </p>
+        <div className="space-y-3">{FOUNDATION_FEATURES.map(renderFeatureCard)}</div>
       </section>
     </main>
   );

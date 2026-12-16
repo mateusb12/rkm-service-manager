@@ -3,6 +3,16 @@ set -eu
 
 apk add --no-cache netcat-openbsd openssh-client
 
+mkdir -p /run/rkm-tunnel
+rm -f /run/rkm-tunnel/mode
+
+if /bin/sh /usr/local/bin/rkm-postgres-ready host.docker.internal 15434; then
+  printf 'systemd\n' > /run/rkm-tunnel/mode
+  exec tail -f /dev/null
+fi
+
+printf 'compose\n' > /run/rkm-tunnel/mode
+
 mkdir -p /root/.ssh
 cp -a /host-ssh/. /root/.ssh/
 chown -R root:root /root/.ssh

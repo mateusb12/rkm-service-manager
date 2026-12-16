@@ -78,16 +78,14 @@ const GANTT_ROWS: GanttRow[] = [
     title: 'Finalização',
     phases: [
       { start: 2, end: 2, label: 'V0', kind: 'v0' },
+      { start: 4, end: 4, label: 'V1', kind: 'v1' },
       { start: 9, end: 9, label: 'V3', kind: 'v3' },
     ],
   },
   {
     id: 'admin',
     title: 'Administração',
-    phases: [
-      { start: 1, end: 2, label: 'V0', kind: 'v0' },
-      { start: 10, end: 10, label: 'V4', kind: 'v4' },
-    ],
+    phases: [{ start: 10, end: 10, label: 'V4', kind: 'v4' }],
   },
 ];
 
@@ -114,6 +112,7 @@ const GANTT_FEATURE_ACTIONS: Record<string, string> = {
   'controle/pendencias':
     'Registrar o motivo e o responsável por uma parada (ex.: OS 123 aguardando vedação desde 12/02, com providência pendente para o PCP).',
   'pcp/prazos': 'Definir prazos e prioridades das OS (ex.: OS 123 com prioridade Alta e prazo previsto de 20/02).',
+  'controle/materiais': 'Acompanhar os materiais necessários e seu estado para a OS (ex.: vedação necessária e ainda pendente).',
   'oficina/nao-aplicavel': 'Marcar etapas desnecessárias como não aplicáveis (ex.: dispensar a etapa Pintura na OS 123).',
   'controle/liberacao': 'Registrar aprovações e liberações (ex.: Admin aprova a liberação da OS 123, com data e responsável registrados).',
   'controle/auditoria': 'Consultar o histórico de alterações de uma OS (ex.: mudança de Peritagem para Em execução, com data, hora e responsável).',
