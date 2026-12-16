@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from flask import g, jsonify, request
 from flask_smorest import Blueprint
@@ -17,7 +18,7 @@ except ImportError:
     from features.auth.model import authorization_role
     from features.auth.repository import session
 
-from .model import ArrivalMethod, ServiceOrder
+from .model import ArrivalMethod, ServiceOrder, ServiceOrderStageChange
 from . import service_order_orchestrator as orchestrator
 from .disassembly import is_cylinder, normalize_disassembly_checklist
 try:
@@ -116,6 +117,32 @@ def get_order(order_id: str):
         database.close()
 
 
+@SERVICE_ORDERS_BLUEPRINT.get("/<order_id>/stage-history")
+@require_one_of_permissions("service.view_assigned", "service.view_status", "service.budget.view")
+def get_order_stage_history(order_id: str):
+    database = session()
+    try:
+        order = find_service_order(database, normalize_order_number(order_id))
+        if not order:
+            return jsonify({"error": "service_order_not_found"}), 404
+        return jsonify([
+            {
+                "fromStage": change.from_stage,
+                "toStage": change.to_stage,
+                "changedAt": change.changed_at.replace(
+                    tzinfo=change.changed_at.tzinfo or timezone.utc
+                ).astimezone(timezone.utc).isoformat(),
+                "changedBy": {
+                    "id": change.changed_by_id,
+                    "name": change.changed_by_name,
+                },
+            }
+            for change in order.stage_changes
+        ])
+    finally:
+        database.close()
+
+
 @SERVICE_ORDERS_BLUEPRINT.post("")
 @require_specific_permission("service.create")
 def create_order():
@@ -204,6 +231,8 @@ def update_order(order_id: str):
             status_code = 403 if workflow.error == "service_order_update_restricted" else 409
             return jsonify({"error": workflow.error}), status_code
         payload = workflow.payload
+        previous_stage = order.stage
+        stage_changed = workflow.stage.value != previous_stage
         order.status = payload.get("status", order.status)
         order.stage = workflow.stage.value
         client = find_client(database, client_id)
@@ -227,6 +256,16 @@ def update_order(order_id: str):
         order.updated_at = datetime.now(timezone.utc)
         payload["updatedAt"] = order.updated_at.isoformat()
         order.payload = payload
+        if stage_changed:
+            database.add(ServiceOrderStageChange(
+                id=str(uuid4()),
+                service_order_id=order.id,
+                from_stage=previous_stage,
+                to_stage=workflow.stage.value,
+                changed_at=order.updated_at,
+                changed_by_id=g.current_user.id,
+                changed_by_name=g.current_user.name,
+            ))
         database.commit()
         return jsonify(serialize_service_order(order, authorization_role(g.current_user.role)))
     finally:

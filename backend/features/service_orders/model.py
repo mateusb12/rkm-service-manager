@@ -54,3 +54,26 @@ class ServiceOrder(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stage_changes: Mapped[list["ServiceOrderStageChange"]] = relationship(
+        back_populates="service_order",
+        order_by="ServiceOrderStageChange.changed_at",
+        cascade="all, delete-orphan",
+    )
+
+
+class ServiceOrderStageChange(Base):
+    """Append-only record of a service order stage transition."""
+
+    __tablename__ = "service_order_stage_changes"
+    __table_args__ = (Index("ix_service_order_stage_changes_order", "service_order_id", "changed_at"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    service_order_id: Mapped[str] = mapped_column(
+        ForeignKey("service_orders.id", ondelete="CASCADE"), nullable=False
+    )
+    from_stage: Mapped[str] = mapped_column(String, nullable=False)
+    to_stage: Mapped[str] = mapped_column(String, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_by_id: Mapped[str] = mapped_column(String, nullable=False)
+    changed_by_name: Mapped[str] = mapped_column(String, nullable=False)
+    service_order: Mapped[ServiceOrder] = relationship(back_populates="stage_changes")
