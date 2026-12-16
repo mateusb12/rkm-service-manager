@@ -157,8 +157,9 @@ export async function getFilePreviewUrl(key: string): Promise<string> {
 const thumbUrlRequests = new Map<string, Promise<string>>();
 
 // Miniatura (~10KB) para listagens; se o backend não conseguir gerar (HEIC, etc.), cai no original.
-export function getFileThumbUrl(key: string): Promise<string> {
-  const cached = thumbUrlRequests.get(key);
+export function getFileThumbUrl(key: string, { fallbackToOriginal = true }: { fallbackToOriginal?: boolean } = {}): Promise<string> {
+  const cacheKey = `${fallbackToOriginal ? 'preview' : 'thumbnail'}:${key}`;
+  const cached = thumbUrlRequests.get(cacheKey);
   if (cached) return cached;
 
   const encodedKey = key.split('/').map(encodeURIComponent).join('/');
@@ -168,9 +169,9 @@ export function getFileThumbUrl(key: string): Promise<string> {
       return response.blob();
     })
     .then((blob) => URL.createObjectURL(blob))
-    .catch(() => getFilePreviewUrl(key));
-  request.catch(() => thumbUrlRequests.delete(key));
-  thumbUrlRequests.set(key, request);
+    .catch(() => (fallbackToOriginal ? getFilePreviewUrl(key) : Promise.reject(new Error('thumbnail_failed'))));
+  request.catch(() => thumbUrlRequests.delete(cacheKey));
+  thumbUrlRequests.set(cacheKey, request);
   return request;
 }
 

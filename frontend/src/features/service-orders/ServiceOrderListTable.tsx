@@ -7,23 +7,35 @@ import { getFilePreviewUrl, getFileThumbUrl } from '../files/service';
 
 const orderNumberCollator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 
-const ServicePhotoCell = ({ photo }) => {
+const ServicePhotoCell = ({ photo, variant = 'desktop' }) => {
   const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     setThumbnailUrl('');
+    setFailed(false);
     if (photo?.key) {
-      void getFileThumbUrl(photo.key)
+      void getFileThumbUrl(photo.key, { fallbackToOriginal: false })
         .then((url) => {
           if (active) setThumbnailUrl(url);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (active) setFailed(true);
+        });
     }
     return () => {
       active = false;
     };
   }, [photo?.key]);
+
+  if (variant === 'mobile' && (!photo || !thumbnailUrl || failed)) {
+    return (
+      <span className="dashboard-service-photo-placeholder" aria-label={!photo ? 'Sem foto' : failed ? 'Foto indisponível' : 'Carregando foto'}>
+        {!photo ? 'Sem foto' : failed ? 'Indisponível' : 'Carregando…'}
+      </span>
+    );
+  }
 
   if (!photo || !thumbnailUrl) {
     return (
@@ -41,7 +53,7 @@ const ServicePhotoCell = ({ photo }) => {
     >
       <button
         type="button"
-        className="dashboard-service-photo-button"
+        className={`dashboard-service-photo-button${variant === 'mobile' ? ' is-mobile' : ''}`}
         title={`Abrir foto: ${photo.name || 'equipamento'}`}
         aria-label={`Abrir foto do equipamento: ${photo.name || 'imagem'}`}
         onClick={(event) => {
@@ -185,41 +197,44 @@ export const ServiceOrderListTable = ({ items, loading, onOpen, selectedId, rend
       <div className="dashboard-orders-mobile">
         {sortedItems.map((item) => (
           <article key={item.id} className={`dashboard-order-card${selectedId === item.entryId ? ' is-selected' : ''}`}>
-            <div className="dashboard-order-card-header">
-              <button
-                type="button"
-                className="dashboard-order-card-open"
-                aria-label={`Abrir OS ${item.id}`}
-                aria-current={selectedId === item.entryId ? 'true' : undefined}
-                onClick={() => onOpen(item)}
-              >
-                <span className="dashboard-order-card-id">{item.id}</span>
-                <StatusTag status={item.status} className="table-tag table-status" />
-              </button>
-              <ServicePhotoCell photo={item.arrivalPhoto} />
+            <div className="dashboard-order-card-top">
+              <ServicePhotoCell photo={item.arrivalPhoto} variant="mobile" />
+              <div className="dashboard-order-card-identity">
+                <button
+                  type="button"
+                  className="dashboard-order-card-open"
+                  aria-label={`Abrir OS ${item.id}`}
+                  aria-current={selectedId === item.entryId ? 'true' : undefined}
+                  onClick={() => onOpen(item)}
+                >
+                  <span className="dashboard-order-card-id">{item.id}</span>
+                </button>
+                <button
+                  type="button"
+                  className="dashboard-order-card-main"
+                  aria-label={`Abrir detalhes da OS ${item.id}`}
+                  onClick={() => onOpen(item)}
+                >
+                  <div className="dashboard-order-card-equipment" title={item.equipment}>
+                    {item.equipment}
+                  </div>
+                  <div className="dashboard-order-card-client">
+                    <RainbowBadge colorKey={item.client} className="dashboard-client-badge">
+                      {item.client}
+                    </RainbowBadge>
+                  </div>
+                  <div className="dashboard-order-card-seller">
+                    Vendedor: <strong>{item.seller}</strong>
+                  </div>
+                </button>
+              </div>
             </div>
-            <button type="button" className="dashboard-order-card-main" aria-label={`Abrir detalhes da OS ${item.id}`} onClick={() => onOpen(item)}>
-              <div className="dashboard-order-card-client">
-                <RainbowBadge colorKey={item.client} className="dashboard-client-badge">
-                  {item.client}
-                </RainbowBadge>
-              </div>
-              <div className="dashboard-order-card-equipment" title={item.equipment}>
-                {item.equipment}
-              </div>
-              <div className="dashboard-order-card-meta">
-                <div>
-                  <span>Vendedor</span>
-                  <strong>{item.seller}</strong>
-                </div>
-                <div>
-                  <span>Data</span>
-                  <strong>{item.date}</strong>
-                </div>
-                <div>
-                  <span>Idade</span>
-                  <strong>{item.age}</strong>
-                </div>
+            <div className="dashboard-order-card-progress">
+              <div className="dashboard-order-card-status-row">
+                <StatusTag status={item.status} className="table-tag table-status" />
+                <span className="dashboard-order-card-date">
+                  {item.date} · {item.age}
+                </span>
               </div>
               <div className="dashboard-order-card-stage">
                 <div className="dashboard-mini-stepper" role="img" aria-label={`Etapa ${item.step} de ${item.stepTotal}: ${item.stageLabel}`}>
@@ -230,9 +245,11 @@ export const ServiceOrderListTable = ({ items, loading, onOpen, selectedId, rend
                     />
                   ))}
                 </div>
-                <span>{item.stageLabel}</span>
+                {item.stageLabel && item.stageLabel.toLocaleLowerCase() !== item.status.toLocaleLowerCase() && (
+                  <span className="dashboard-order-card-stage-label">{item.stageLabel}</span>
+                )}
               </div>
-            </button>
+            </div>
             {renderActions && <div className="dashboard-order-card-actions">{renderActions(item)}</div>}
           </article>
         ))}

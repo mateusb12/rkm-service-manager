@@ -1246,8 +1246,8 @@ label.rkm-check input {
   .dashboard-order-card {
     display: grid;
     min-width: 0;
-    gap: 12px;
-    padding: 14px;
+    gap: 9px;
+    padding: 10px;
     border: 1px solid var(--rkm-border, #1e3550);
     border-radius: 10px;
     background: rgba(15, 33, 56, 0.62);
@@ -1263,7 +1263,7 @@ label.rkm-check input {
   .dashboard-order-card-main {
     display: grid;
     min-width: 0;
-    gap: 12px;
+    gap: 5px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1280,21 +1280,32 @@ label.rkm-check input {
     border-color: #60a5fa;
     background: rgba(30, 64, 110, 0.6);
   }
-  .dashboard-order-card-header,
+  .dashboard-order-card-top,
+  .dashboard-order-card-identity,
   .dashboard-order-card-client {
     display: flex;
     min-width: 0;
-    align-items: center;
-    justify-content: space-between;
+  }
+  .dashboard-order-card-top {
+    align-items: stretch;
     gap: 10px;
+  }
+  .dashboard-order-card-identity {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .dashboard-order-card-client {
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 6px;
   }
   .dashboard-order-card-open {
     display: flex;
     min-width: 0;
-    flex: 1;
+    flex: none;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1311,8 +1322,10 @@ label.rkm-check input {
     min-width: 0;
     overflow-wrap: anywhere;
     color: #f1f5f9;
-    font-size: 14px;
-    font-weight: 650;
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1.2;
+    font-weight: 600;
   }
   .dashboard-order-card .table-status {
     min-width: 0;
@@ -1323,58 +1336,82 @@ label.rkm-check input {
   }
   .dashboard-order-card-client .dashboard-client-badge {
     width: auto;
-    max-width: calc(100% - 54px);
+    max-width: 100%;
     margin: 0;
   }
-  .dashboard-order-card-client .dashboard-service-photo-button {
-    width: 48px;
-    height: 42px;
-    flex: 0 0 48px;
+  .dashboard-service-photo-button.is-mobile,
+  .dashboard-service-photo-placeholder {
+    display: flex;
+    width: 104px;
+    height: 104px;
+    flex: 0 0 104px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid rgba(71, 105, 141, 0.45);
+    border-radius: 7px;
+    background: rgba(2, 8, 23, 0.16);
+    color: #8093aa;
+    font-size: 11px;
+    text-align: center;
   }
-  .dashboard-order-card-equipment {
-    color: #cbd5e1;
-    font-size: 13px;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
+  .dashboard-service-photo-button.is-mobile {
+    cursor: zoom-in;
   }
-  .dashboard-order-card-meta {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(71, 105, 141, 0.35);
-  }
-  .dashboard-order-card-meta > div {
-    display: grid;
+  .dashboard-order-card-seller {
     min-width: 0;
-    gap: 3px;
-  }
-  .dashboard-order-card-meta span {
-    color: #647f9f;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .dashboard-order-card-meta strong {
     overflow-wrap: anywhere;
+    color: #8093aa;
+    font-size: 10px;
+  }
+  .dashboard-order-card-seller strong {
     color: #cbd5e1;
-    font-size: 12px;
     font-weight: 500;
   }
-  .dashboard-order-card-stage {
+  .dashboard-order-card-progress {
     display: grid;
-    gap: 6px;
+    gap: 8px;
   }
-  .dashboard-order-card-stage > span {
-    color: #94a3b8;
-    font-size: 11px;
+  .dashboard-order-card-status-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dashboard-order-card-status-row .table-status {
+    max-width: 58%;
+    margin: 0;
+  }
+  .dashboard-order-card-date {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #8093aa;
+    font-size: 10px;
+    text-align: right;
+  }
+  .dashboard-order-card-equipment {
+    color: #e2e8f0;
+    font-size: 14px;
+    line-height: 1.25;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .dashboard-order-card-stage {
+    display: block;
+    padding: 3px 2px;
+  }
+  .dashboard-order-card-stage-label {
+    display: block;
+    margin-top: 5px;
+    color: #8093aa;
+    font-size: 10px;
   }
   .dashboard-order-card-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(71, 105, 141, 0.35);
+    gap: 6px;
+    padding-top: 2px;
   }
   .dashboard-order-card-create {
     display: flex;
@@ -1399,8 +1436,19 @@ label.rkm-check input {
   }
   html:not(.dark) .app-shell .dashboard-order-card-id,
   html:not(.dark) .app-shell .dashboard-order-card-equipment,
-  html:not(.dark) .app-shell .dashboard-order-card-meta strong {
+  html:not(.dark) .app-shell .dashboard-order-card-seller strong {
     color: #334155;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card-seller,
+  html:not(.dark) .app-shell .dashboard-order-card-date,
+  html:not(.dark) .app-shell .dashboard-order-card-id {
+    color: #64748b;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card-equipment {
+    color: #1e293b;
+  }
+  html:not(.dark) .app-shell .dashboard-order-card-stage-label {
+    color: #64748b;
   }
 }
 .operations-header {
