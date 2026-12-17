@@ -6,7 +6,7 @@ from typing import Any, Callable
 from datetime import timezone
 
 from .model import ServiceOrder
-from .disassembly import normalize_disassembly_checklist
+from .disassembly import DIMENSIONS, normalize_disassembly_checklist
 from .repair import repair_items_completed
 from ..file_storage.model import serialize_file
 from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
@@ -81,10 +81,9 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
     ServiceOrderSection.DESMONTAGEM: lambda payload: _section(
         payload,
         (
-            "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt", "disassemblyComplete",
+            "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt",
             "disassemblyControlled", "partsSeparated", "oilCollected", "disassemblyNotes",
-            "partsDisposition", "disassemblyChecklist", "cylinderInternalDiameter", "cylinderExternalDiameter",
-            "cylinderLength", "cylinderStroke", "cylinderRodDiameter", "cylinderOptionalItems", "cylinderOptionalItemsOther",
+            "partsDisposition", "disassemblyChecklist", *DIMENSIONS, "cylinderOptionalItems", "cylinderOptionalItemsOther",
         ),
         "disassembly",
         ("disassemblyChecklist-",),

@@ -46,7 +46,6 @@ export const createDemoServiceEntry = () => {
     receivedAccessories: 'Conexões e tampa de proteção (exemplo).',
     disassemblyOperator: 'Técnico de desmontagem DEV',
     disassemblyStartedAt: '',
-    disassemblyComplete: false,
     disassemblyControlled: true,
     partsSeparated: true,
     oilCollected: true,

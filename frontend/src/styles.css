@@ -227,6 +227,10 @@ body {
   color: #94a3b8;
   box-shadow: none;
 }
+.service-entry-choice-lock:disabled .lockable-field-unlock button {
+  background: none;
+  cursor: pointer;
+}
 .service-entry-choice-lock:disabled button[aria-checked='true'] {
   border-color: #64748b;
   background: #334155;

@@ -265,17 +265,14 @@ def delete_file(key: str):
         # The OS must be removed through its authorized endpoint before a
         # confirmed assessment's evidence can be deleted from object storage.
         try:
+            from ..service_orders.disassembly import is_confirmed_evidence
             from ..service_orders.model import ServiceOrder
         except ImportError:
+            from features.service_orders.disassembly import is_confirmed_evidence
             from features.service_orders.model import ServiceOrder
         for order in database.query(ServiceOrder).with_for_update().all():
-            payload = order.payload or {}
-            for index, item in enumerate(payload.get("disassemblyChecklist") or []):
-                if item.get("confirmedAt") and any(
-                    photo.get("key") == key or photo.get("id") == record.id
-                    for photo in (payload.get("photos") or {}).get(f"disassemblyChecklist-{index}", [])
-                ):
-                    return jsonify({"error": "confirmed_evidence_locked"}), 409
+            if is_confirmed_evidence(order.payload or {}, record.id, key):
+                return jsonify({"error": "confirmed_evidence_locked"}), 409
         _storage().delete(record.storage_key)
         delete_thumbnail(_storage(), record.storage_key)
         delete_record(database, record)

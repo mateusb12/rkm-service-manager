@@ -1,17 +1,9 @@
 // @ts-nocheck
 
 import { apiRequest } from '../../shared/api/http';
-import { isCylinderOrderType } from './model';
+import { CYLINDER_DIMENSIONS, isCylinderOrderType } from './model';
 
-const CYLINDER_FIELDS = [
-  'cylinderInternalDiameter',
-  'cylinderExternalDiameter',
-  'cylinderLength',
-  'cylinderStroke',
-  'cylinderRodDiameter',
-  'cylinderOptionalItems',
-  'cylinderOptionalItemsOther',
-];
+const CYLINDER_FIELDS = [...CYLINDER_DIMENSIONS.map(({ key }) => key), 'cylinderOptionalItems', 'cylinderOptionalItemsOther'];
 
 const SERVICE_ORDER_CACHE_TTL_MS = 30_000;
 

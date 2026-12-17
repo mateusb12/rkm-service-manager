@@ -7,13 +7,12 @@ import { ReadinessButton } from '../../shared/ui/ReadinessButton';
 import { getReadiness } from '../../shared/validation/readiness';
 
 import {
+  changeStartedComponents,
   createEmptyServiceEntry,
-  createEmptyDisassemblyChecklist,
+  getDisassemblySnapshot,
   getServiceEntryStageIndex,
   normalizeOrderNumber,
-  normalizeCylinderComponent,
-  normalizeCylinderComponents,
-  normalizeDisassemblyChecklist,
+  selectCylinderComponents,
   updateDisassemblyStatus,
   SERVICE_ENTRY_DEFAULT_STAGES,
   SERVICE_ENTRY_STAGE_RESPONSIBILITIES,
@@ -158,17 +157,12 @@ export const ServiceOrderView = ({ user }) => {
   const set = (key, value) => {
     if (key === 'orderNumber') orderNumberEditedRef.current = true;
     setForm((prev) => {
-      if (prev.disassemblyStartedAt && (key === 'cylinderOptionalItems' || key === 'cylinderOptionalItemsOther')) return prev;
       if (key !== 'cylinderOptionalItems') return { ...prev, [key]: value };
-
-      const selectedComponents = normalizeCylinderComponents(Array.isArray(value) ? value : []);
-      const previousChecklist = Array.isArray(prev.disassemblyChecklist) ? prev.disassemblyChecklist : [];
-      const disassemblyChecklist = selectedComponents.map((component) => {
-        const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
-        return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
-      });
-
-      return { ...prev, cylinderOptionalItems: selectedComponents, disassemblyChecklist };
+      if (prev.disassemblyStartedAt) {
+        const saved = entries.find((entry) => entry.id === prev.id);
+        return { ...prev, ...changeStartedComponents(prev, value, saved) };
+      }
+      return { ...prev, ...selectCylinderComponents(value, prev.disassemblyChecklist) };
     });
 
     if (error) setError('');
@@ -261,7 +255,11 @@ export const ServiceOrderView = ({ user }) => {
         if (!optimistic || saveError.message !== 'stale_service_order') throw saveError;
 
         const latestEntry = await getServiceEntry(entry.id);
-        if (getBudgetSnapshot(latestEntry) !== savedBudgetSnapshotRef.current) throw saveError;
+        if (
+          getBudgetSnapshot(latestEntry) !== savedBudgetSnapshotRef.current ||
+          getDisassemblySnapshot(latestEntry) !== getDisassemblySnapshot(entry)
+        )
+          throw saveError;
 
         persistedEntry = await saveServiceEntry({ ...entry, updatedAt: latestEntry.updatedAt }, true);
       }
@@ -316,20 +314,15 @@ export const ServiceOrderView = ({ user }) => {
           : {
               stale_service_order:
                 'Conflito: esta OS foi alterada em outra sessão. Reabra a OS para carregar a versão atual; nenhuma alteração foi salva.',
-              disassembly_already_started: 'Conflito: a desmontagem já foi iniciada. Reabra a OS para ver o horário registrado.',
-              confirmed_evaluation_locked: 'Conflito: esta avaliação já foi confirmada e está travada. Reabra a OS.',
               disassembly_preparation_incomplete: 'Informe responsável, dimensões válidas e componentes antes de começar.',
               diagnosis_and_solution_required: 'Informe o diagnóstico e a solução de cada item não conforme antes de avançar.',
               customer_approval_required: 'Registre a aprovação do cliente antes de avançar para a próxima etapa.',
               approval_transition_requires_action: 'A decisão do cliente deve ser registrada pelos botões de aprovação.',
               evaluation_before_start: 'Comece a desmontagem antes de avaliar componentes.',
+              disassembly_locked:
+                'Conflito: a alteração envolve dados travados da desmontagem. Reabra a OS para carregar a versão atual; nenhuma alteração foi salva.',
+              invalid_disassembly_action: 'A ação de desmontagem não é válida para o estado atual da OS. Reabra a OS.',
               disassembly_incomplete: 'Confirme todos os componentes antes de avançar.',
-              disassembly_preparation_locked: 'Conflito: responsável ou dimensões foram alterados após o início. Reabra a OS.',
-              disassembly_checklist_locked: 'Conflito: a composição ou ordem do checklist está travada. Reabra a OS.',
-              disassembly_completion_locked: 'Conflito: o término é registrado automaticamente pelo servidor. Reabra a OS.',
-              evaluation_requires_action: 'Conflito: selecione um resultado antes de editar esta avaliação. Reabra a OS.',
-              invalid_assessment: 'Conflito: resultado inválido ou avaliação já confirmada. Reabra a OS.',
-              disassembly_stage_required: 'Conflito: abra a etapa Desmontagem antes de iniciar.',
               repair_stage_required: 'Conflito: abra a etapa Execução antes de alterar seus dados.',
               client_required_or_not_found: 'Selecione um cliente válido antes de salvar a OS.',
               invoice_file_not_found: 'O arquivo da nota fiscal não foi encontrado. Anexe-o novamente.',
@@ -443,9 +436,9 @@ export const ServiceOrderView = ({ user }) => {
     }
   };
 
-  const removeChecklistPhoto = async (category, file) => {
+  const removeChecklistPhoto = async (category, file, { keepFile = false } = {}) => {
     try {
-      if (file.key) await deleteFile(file.key);
+      if (file.key && !keepFile) await deleteFile(file.key);
       setForm((prev) => ({
         ...prev,
         photos: {
@@ -511,29 +504,22 @@ export const ServiceOrderView = ({ user }) => {
         setInvoiceFileIsExisting(false);
         const emptyEntry = createEmptyServiceEntry();
 
-        const previousChecklist = normalizeDisassemblyChecklist(Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : []);
-        const preserveChecklist = Boolean(detail.disassemblyStartedAt);
-        const selectedComponents = preserveChecklist
-          ? (detail.cylinderOptionalItems || []).length
-            ? detail.cylinderOptionalItems
-            : previousChecklist.map((item) => item.component)
-          : normalizeCylinderComponents(detail.cylinderOptionalItems);
-        const disassemblyChecklist = preserveChecklist
-          ? previousChecklist
-          : selectedComponents.map((component) => {
-              const existing = previousChecklist.find((item) => normalizeCylinderComponent(item.component) === component);
-              return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
-            });
+        const savedChecklist = detail.disassemblyChecklist || [];
+        const savedComponents = detail.cylinderOptionalItems || [];
+        const disassembly = detail.disassemblyStartedAt
+          ? {
+              cylinderOptionalItems: savedComponents.length ? savedComponents : savedChecklist.map((item) => item.component),
+              disassemblyChecklist: savedChecklist,
+            }
+          : selectCylinderComponents(savedComponents, savedChecklist);
 
         setForm({
           ...emptyEntry,
           ...detail,
-          cylinderOptionalItems: selectedComponents,
-          disassemblyChecklist,
-          disassemblyStartedAt: detail.disassemblyStartedAt || '',
+          ...disassembly,
           photos: { ...emptyEntry.photos, ...(detail.photos || {}) },
         });
-        savedBudgetSnapshotRef.current = getBudgetSnapshot({ ...detail, disassemblyChecklist });
+        savedBudgetSnapshotRef.current = getBudgetSnapshot(disassembly);
         setStep(
           isBudgetOnlyUser
             ? getServiceEntryStageIndex(stages, 'orcamento')
@@ -845,7 +831,7 @@ export const ServiceOrderView = ({ user }) => {
                 onAssess={assessComponent}
                 saving={saving}
                 photoBusy={uploadingChecklist}
-                canUnlock={can(user, '*') || can(user, 'service.update_initial') || user.role === 'workshop_supervisor'}
+                canUnlock={can(user, '*') || can(user, 'service.update_initial')}
               />
             )}
             {canEditCurrentStep && step === 4 && (

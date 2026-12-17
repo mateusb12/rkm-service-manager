@@ -1,310 +1,237 @@
-"""Server-owned disassembly transitions inside the existing OS document."""
+"""Cylinder disassembly: prepare, start, assess every component, advance."""
 
 from datetime import datetime, timezone
-from math import isfinite
+from math import inf
+
+from .stages import ServiceOrderStage
 
 
 DIMENSIONS = (
     "cylinderInternalDiameter", "cylinderExternalDiameter", "cylinderLength",
     "cylinderStroke", "cylinderRodDiameter",
 )
-TECHNICAL_FIELDS = ("component", "status", "diagnosis", "solution", "firstAssessedAt", "confirmedAt", "confirmedBy")
+CYLINDER_ORDER_TYPES = {"Cilindro", "Cilindro hidráulico", "Cilindro pneumático"}
+ASSESSMENT_RESULTS = {"Conforme", "Não conforme"}
+RETIRED_FIELDS = ("disassemblyTimingVersion", "disassemblyComplete")
 
 
 def normalize_disassembly_checklist(payload):
-    """Move legacy component notes into diagnosis while preserving the saved text."""
-    normalized = dict(payload or {})
-    normalized.pop("disassemblyTimingVersion", None)
-    if "disassemblyChecklist" not in normalized:
-        return normalized
-
-    checklist = []
-    for item in normalized.get("disassemblyChecklist") or []:
-        if not isinstance(item, dict):
-            checklist.append(item)
-            continue
-        migrated = dict(item)
-        legacy_notes = migrated.pop("notes", None)
-        migrated.setdefault("diagnosis", legacy_notes or "")
-        migrated.setdefault("solution", "")
-        checklist.append(migrated)
-    normalized["disassemblyChecklist"] = checklist
+    """Drop retired fields and read the single note of older orders as the diagnosis."""
+    normalized = {key: value for key, value in (payload or {}).items() if key not in RETIRED_FIELDS}
+    if "disassemblyChecklist" in normalized:
+        normalized["disassemblyChecklist"] = [
+            {
+                "diagnosis": item.get("notes") or "",
+                "solution": "",
+                **{key: value for key, value in item.items() if key != "notes"},
+            }
+            for item in normalized["disassemblyChecklist"] or []
+        ]
     return normalized
 
 
 def is_cylinder(payload):
-    return payload.get("orderType") in {"Cilindro", "Cilindro hidráulico", "Cilindro pneumático"}
+    return payload.get("orderType") in CYLINDER_ORDER_TYPES
 
 
-def _valid_dimensions(payload):
+def is_confirmed_evidence(payload, file_id, file_key):
+    """Return whether the file documents a component whose assessment is confirmed."""
+    return any(
+        item.get("confirmedAt")
+        and any(photo.get("id") == file_id or photo.get("key") == file_key for photo in _photos(payload, position))
+        for position, item in enumerate(_checklist(payload))
+    )
+
+
+def apply_disassembly_transition(existing, incoming, user, current_stage, requested_stage, can_correct):
+    """Apply one save to the disassembly, returning an error code when it is not allowed.
+
+    ``can_correct`` lets the user fix the preparation, components and assessments at any stage.
+    """
+    action = incoming.pop("disassemblyAction", None)
+    index = incoming.pop("disassemblyIndex", None)
+    _restore_server_records(existing, incoming)
+
+    started = bool(existing.get("disassemblyStartedAt"))
+    if started and _differs(existing, incoming, "orderType"):
+        return "disassembly_locked"
+    if not is_cylinder(incoming):
+        return "invalid_disassembly_action" if action else None
+
+    if not started:
+        if _has_new_assessment(existing, incoming):
+            return "evaluation_before_start"
+    elif _changes_locked_data(
+        existing, incoming, index if action == "assess" else None, current_stage, can_correct
+    ):
+        return "disassembly_locked"
+    elif current_stage == ServiceOrderStage.DESMONTAGEM and _components(existing) != _components(incoming):
+        confirmations = [item["confirmedAt"] for item in _checklist(incoming) if item["confirmedAt"]]
+        incoming["disassemblyEndedAt"] = max(confirmations) if _is_complete(incoming) else ""
+
+    if action == "start":
+        error = _start(incoming, started, current_stage)
+    elif action == "assess":
+        error = _assess(existing, incoming, index, user, current_stage, can_correct)
+    else:
+        error = "invalid_disassembly_action" if action else None
+    if error:
+        return error
+
+    if current_stage == ServiceOrderStage.DESMONTAGEM and requested_stage != current_stage:
+        return _advance_blocker(incoming)
+    if (
+        started
+        and current_stage == ServiceOrderStage.ORCAMENTO
+        and requested_stage != current_stage
+        and not all(item.get("status") for item in _checklist(incoming))
+    ):
+        return "disassembly_incomplete"
+    return None
+
+
+def _start(incoming, started, current_stage):
+    if started:
+        return "disassembly_locked"
+    if current_stage != ServiceOrderStage.DESMONTAGEM:
+        return "invalid_disassembly_action"
+    selected = incoming.get("cylinderOptionalItems") or []
+    if (
+        not incoming.get("disassemblyOperator")
+        or not all(_is_positive_number(incoming.get(field)) for field in DIMENSIONS)
+        or not selected
+        or len(set(selected)) != len(selected)
+        or _components(incoming) != selected
+    ):
+        return "disassembly_preparation_incomplete"
+    incoming["disassemblyStartedAt"] = _now()
+    incoming["disassemblyEndedAt"] = ""
+    return None
+
+
+def _assess(existing, incoming, index, user, current_stage, can_correct):
+    if not existing.get("disassemblyStartedAt"):
+        return "evaluation_before_start"
+    checklist = _checklist(incoming)
+    if not isinstance(index, int) or not 0 <= index < len(checklist):
+        return "invalid_disassembly_action"
+    item = checklist[index]
+    if item.get("status") not in ASSESSMENT_RESULTS:
+        return "invalid_disassembly_action"
+    if not can_correct and (item.get("confirmedAt") or current_stage != ServiceOrderStage.DESMONTAGEM):
+        return "disassembly_locked"
+
+    item["confirmedAt"] = _now()
+    item["confirmedBy"] = {"id": user.id, "name": user.name}
+    if _is_complete(incoming):
+        incoming["disassemblyEndedAt"] = incoming["disassemblyEndedAt"] or item["confirmedAt"]
+    return None
+
+
+def _advance_blocker(payload):
+    if not _is_complete(payload):
+        return "disassembly_incomplete"
+    for item in _checklist(payload):
+        if item.get("status") == "Não conforme" and not all(
+            str(item.get(field) or "").strip() for field in ("diagnosis", "solution")
+        ):
+            return "diagnosis_and_solution_required"
+    return None
+
+
+def _restore_server_records(existing, incoming):
+    """Only this module writes times and confirmations, so whatever the client sent is discarded."""
+    for field in ("disassemblyStartedAt", "disassemblyEndedAt"):
+        incoming[field] = existing.get(field) or ""
+    recorded = {item.get("component"): item for item in _checklist(existing)}
+    for item in _checklist(incoming):
+        for field in ("confirmedAt", "confirmedBy"):
+            item[field] = recorded.get(item.get("component"), {}).get(field)
+
+
+def _has_new_assessment(existing, incoming):
+    def assessments(payload):
+        return {
+            (item.get("component"), field, item[field])
+            for item in _checklist(payload)
+            for field in ("status", "diagnosis", "solution")
+            if item.get(field)
+        }
+
+    positions = range(max(len(_checklist(existing)), len(_checklist(incoming))))
+    return bool(assessments(incoming) - assessments(existing)) or any(
+        _photos(existing, position) != _photos(incoming, position) for position in positions
+    )
+
+
+def _changes_locked_data(existing, incoming, assessed_index, current_stage, can_correct):
+    if not can_correct and any(
+        _differs(existing, incoming, field) for field in ("disassemblyOperator", *DIMENSIONS)
+    ):
+        return True
+    components = _components(incoming)
+    selection = incoming.get("cylinderOptionalItems") or []
+    if components != _components(existing):
+        if not can_correct or selection != components or not _can_replace_components(existing, components):
+            return True
+    # Older orders may lack the selection; the screen then sends the checklist components instead.
+    elif selection not in (existing.get("cylinderOptionalItems") or [], components):
+        return True
+
+    details_locked = not can_correct and current_stage != ServiceOrderStage.DESMONTAGEM
+    saved_items = {item.get("component"): item for item in _checklist(existing)}
+    return any(
+        _differs(before, after, "status")
+        or details_locked
+        and (
+            _differs(before, after, "diagnosis")
+            or _differs(before, after, "solution")
+            or _photos(existing, position) != _photos(incoming, position)
+        )
+        for position, after in enumerate(_checklist(incoming))
+        for before in [saved_items.get(after.get("component"), {})]
+        if position != assessed_index
+    )
+
+
+def _can_replace_components(existing, components):
+    """A component already budgeted stays, so what was quoted to the client is never lost."""
+    return bool(components) and len(set(components)) == len(components) and all(
+        item.get("component") in components or not _has_budget(item) for item in _checklist(existing)
+    )
+
+
+def _has_budget(item):
+    return any(line.get("budgetItem") for line in [item, *(item.get("budgetItems") or [])])
+
+
+def _checklist(payload):
+    return payload.get("disassemblyChecklist") or []
+
+
+def _components(payload):
+    return [item.get("component") for item in _checklist(payload)]
+
+
+def _photos(payload, position):
+    return (payload.get("photos") or {}).get(f"disassemblyChecklist-{position}") or []
+
+
+def _is_complete(payload):
+    checklist = _checklist(payload)
+    return bool(checklist) and all(item.get("confirmedAt") for item in checklist)
+
+
+def _differs(before, after, field):
+    return (before.get(field) or "") != (after.get(field) or "")
+
+
+def _is_positive_number(value):
     try:
-        return all(isfinite(float(payload.get(field) or 0)) and float(payload.get(field) or 0) > 0 for field in DIMENSIONS)
+        return 0 < float(value) < inf
     except (TypeError, ValueError):
         return False
 
 
-def _technical_equal(existing_item, updated_item):
-    return all(existing_item.get(key) == updated_item.get(key) for key in TECHNICAL_FIELDS)
-
-
-def _evaluation_equal(existing_item, updated_item):
-    return all(existing_item.get(key) == updated_item.get(key) for key in ("component", "status", "firstAssessedAt", "confirmedAt", "confirmedBy"))
-
-
-def _evaluation_details_equal(existing_item, updated_item):
-    return all(existing_item.get(key) == updated_item.get(key) for key in ("diagnosis", "solution"))
-
-
-def _photo(payload, index):
-    return (payload.get("photos") or {}).get(f"disassemblyChecklist-{index}", [])
-
-
-def _is_confirmed_component_assessment_locked(
-    previous_item,
-    updated_item,
-    position,
-    action,
-    index,
-    allow_evaluation_edit,
-    current_stage,
-    existing_payload,
-    incoming_payload,
-):
-    is_targeted_reassessment = (
-        allow_evaluation_edit and action == "assess" and position == index
-    )
-    evaluation_changed = not is_targeted_reassessment and not _evaluation_equal(
-        previous_item, updated_item
-    )
-    details_changed_after_disassembly = (
-        not is_targeted_reassessment
-        and current_stage != "desmontagem"
-        and (
-            not _evaluation_details_equal(previous_item, updated_item)
-            or _photo(existing_payload, position) != _photo(incoming_payload, position)
-        )
-    )
-    return evaluation_changed or details_changed_after_disassembly
-
-
-def _validate_assessment(previous_item, updated_item, allow_evaluation_edit):
-    is_reassessment = bool(previous_item.get("confirmedAt"))
-    has_valid_status = updated_item.get("status") in {"Conforme", "Não conforme"}
-
-    if is_reassessment and not allow_evaluation_edit:
-        return "invalid_assessment"
-    if not has_valid_status:
-        return "invalid_assessment"
-
-    status_changed_before_confirmation = (
-        previous_item.get("firstAssessedAt")
-        and previous_item.get("status") != updated_item.get("status")
-    )
-    status_changed_without_first_assessment = (
-        previous_item.get("status")
-        and not previous_item.get("firstAssessedAt")
-        and previous_item.get("status") != updated_item.get("status")
-    )
-    if not is_reassessment and (
-        status_changed_before_confirmation or status_changed_without_first_assessment
-    ):
-        return "invalid_assessment"
-    return None
-
-
-def apply_disassembly_transition(
-    existing_payload,
-    incoming_payload,
-    user,
-    current_stage,
-    requested_stage,
-    allow_preparation_edit=False,
-    allow_evaluation_edit=False,
-):
-    """Return an error code or normalize a single, atomic technical transition."""
-    action = incoming_payload.pop("disassemblyAction", None)
-    index = incoming_payload.pop("disassemblyIndex", None)
-    existing_payload = existing_payload or {}
-    disassembly_has_started = bool(existing_payload.get("disassemblyStartedAt"))
-    for position, previous_item in enumerate(existing_payload.get("disassemblyChecklist") or []):
-        if previous_item.get("confirmedAt"):
-            incoming_items = incoming_payload.get("disassemblyChecklist") or []
-            if position >= len(incoming_items) or _is_confirmed_component_assessment_locked(
-                previous_item,
-                incoming_items[position],
-                position,
-                action,
-                index,
-                allow_evaluation_edit,
-                current_stage,
-                existing_payload,
-                incoming_payload,
-            ):
-                return "confirmed_evaluation_locked"
-    if disassembly_has_started and incoming_payload.get("orderType") != existing_payload.get("orderType"):
-        return "disassembly_preparation_locked"
-    if not is_cylinder(incoming_payload):
-        if action:
-            return "disassembly_not_cylinder"
-        return None
-
-    if action == "start":
-        if current_stage != "desmontagem" or requested_stage != "desmontagem":
-            return "disassembly_stage_required"
-        if disassembly_has_started:
-            return "disassembly_already_started"
-        incoming_items = incoming_payload.get("disassemblyChecklist") or []
-        selected = incoming_payload.get("cylinderOptionalItems") or []
-        if (not incoming_payload.get("disassemblyOperator") or not _valid_dimensions(incoming_payload)
-                or not selected or [item.get("component") for item in incoming_items] != selected
-                or len(set(selected)) != len(selected)):
-            return "disassembly_preparation_incomplete"
-        if existing_payload.get("cylinderOptionalItems") and selected != existing_payload["cylinderOptionalItems"]:
-            return "disassembly_checklist_locked"
-        existing_items = existing_payload.get("disassemblyChecklist") or []
-        has_any_component_inspection_record = any(
-            item.get("firstAssessedAt") or item.get("confirmedAt") or item.get("confirmedBy")
-            for item in incoming_items
-        )
-        existing_checklist_changed = bool(existing_items) and (
-            len(existing_items) != len(incoming_items)
-            or any(
-                not _technical_equal(previous_item, updated_item)
-                for previous_item, updated_item in zip(existing_items, incoming_items)
-            )
-        )
-        has_status_without_existing_checklist = not existing_items and any(
-            item.get("status") for item in incoming_items
-        )
-        if (
-            has_any_component_inspection_record
-            or existing_checklist_changed
-            or has_status_without_existing_checklist
-        ):
-            return "evaluation_before_start"
-        incoming_payload["disassemblyStartedAt"] = datetime.now(timezone.utc).isoformat()
-        incoming_payload["disassemblyEndedAt"] = ""
-        incoming_payload["disassemblyComplete"] = False
-        return None
-
-    if not disassembly_has_started:
-        if current_stage == "desmontagem" and requested_stage != "desmontagem":
-            return "disassembly_incomplete"
-        if ((incoming_payload.get("disassemblyStartedAt") or "") != (existing_payload.get("disassemblyStartedAt") or "")
-                or (incoming_payload.get("disassemblyEndedAt") or "") != (existing_payload.get("disassemblyEndedAt") or "")
-                or bool(incoming_payload.get("disassemblyComplete")) != bool(existing_payload.get("disassemblyComplete"))):
-            return "disassembly_completion_locked"
-        if action:
-            return "evaluation_before_start"
-        existing_items = existing_payload.get("disassemblyChecklist") or []
-        incoming_items = incoming_payload.get("disassemblyChecklist") or []
-        if current_stage in {"recebimento", "identificacao"} and not any(
-            item.get("status") or item.get("firstAssessedAt") or item.get("confirmedAt")
-            for item in [*existing_items, *incoming_items]
-        ):
-            return None
-        checklist_length_changed_with_status = (
-            len(existing_items) != len(incoming_items)
-            and any(item.get("status") for item in incoming_items)
-        )
-        checklist_items_changed = (
-            len(existing_items) == len(incoming_items)
-            and any(
-                not _technical_equal(previous_item, updated_item)
-                for previous_item, updated_item in zip(existing_items, incoming_items)
-            )
-        )
-        checklist_photos_changed = any(
-            _photo(existing_payload, index) != _photo(incoming_payload, index)
-            for index in range(max(len(existing_items), len(incoming_items)))
-        )
-        if (
-            checklist_length_changed_with_status
-            or checklist_items_changed
-            or checklist_photos_changed
-        ):
-            return "evaluation_before_start"
-        return None
-
-    components_changed = (
-        incoming_payload.get("cylinderOptionalItems")
-        != existing_payload.get("cylinderOptionalItems")
-    )
-    dimensions_changed_without_permission = not allow_preparation_edit and any(
-        incoming_payload.get(field) != existing_payload.get(field)
-        for field in DIMENSIONS
-    )
-    operator_changed = (
-        incoming_payload.get("disassemblyOperator")
-        != existing_payload.get("disassemblyOperator")
-    )
-    start_time_changed = (
-        incoming_payload.get("disassemblyStartedAt")
-        != existing_payload.get("disassemblyStartedAt")
-    )
-    if (
-        components_changed
-        or dimensions_changed_without_permission
-        or operator_changed
-        or start_time_changed
-    ):
-        return "disassembly_preparation_locked"
-    previous = existing_payload.get("disassemblyChecklist") or []
-    items = incoming_payload.get("disassemblyChecklist") or []
-    if len(previous) != len(items) or [item.get("component") for item in items] != [item.get("component") for item in previous]:
-        return "disassembly_checklist_locked"
-    if (incoming_payload.get("disassemblyEndedAt") != existing_payload.get("disassemblyEndedAt")
-            or incoming_payload.get("disassemblyComplete") != existing_payload.get("disassemblyComplete")):
-        return "disassembly_completion_locked"
-    if action not in {None, "assess"}:
-        return "invalid_disassembly_action"
-    if action is not None and (not isinstance(index, int) or isinstance(index, bool) or index < 0 or index >= len(items)):
-        return "invalid_disassembly_index"
-
-    for position, (previous_item, updated_item) in enumerate(zip(previous, items)):
-        if previous_item.get("confirmedAt"):
-            if _is_confirmed_component_assessment_locked(
-                previous_item,
-                updated_item,
-                position,
-                action,
-                index,
-                allow_evaluation_edit,
-                current_stage,
-                existing_payload,
-                incoming_payload,
-            ):
-                return "confirmed_evaluation_locked"
-        elif position != index or action is None:
-            if previous_item.get("firstAssessedAt") and not previous_item.get("confirmedAt"):
-                if (updated_item.get("firstAssessedAt") != previous_item.get("firstAssessedAt")
-                        or updated_item.get("confirmedAt") or updated_item.get("confirmedBy")):
-                    return "evaluation_requires_action"
-            elif (not _technical_equal(previous_item, updated_item)
-                    or _photo(existing_payload, position) != _photo(incoming_payload, position)):
-                return "evaluation_requires_action"
-
-    if action == "assess":
-        previous_item, updated_item = previous[index], items[index]
-        error = _validate_assessment(
-            previous_item, updated_item, allow_evaluation_edit
-        )
-        if error:
-            return error
-
-        now = datetime.now(timezone.utc).isoformat()
-        updated_item["firstAssessedAt"] = previous_item.get("firstAssessedAt") or now
-        updated_item["confirmedAt"] = now
-        updated_item["confirmedBy"] = {"id": user.id, "name": user.name}
-        if all(item.get("confirmedAt") for item in items) and not existing_payload.get("disassemblyComplete"):
-            incoming_payload["disassemblyEndedAt"] = now
-            incoming_payload["disassemblyComplete"] = True
-
-    if requested_stage != "desmontagem" and current_stage == "desmontagem":
-        if not incoming_payload.get("disassemblyComplete"):
-            return "disassembly_incomplete"
-        if any(item.get("status") == "Não conforme" and (
-            not str(item.get("diagnosis") or "").strip() or not str(item.get("solution") or "").strip()
-        ) for item in items):
-            return "diagnosis_and_solution_required"
-    return None
+def _now():
+    return datetime.now(timezone.utc).isoformat()

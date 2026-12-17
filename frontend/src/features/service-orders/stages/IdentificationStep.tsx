@@ -3,7 +3,7 @@ import { LockableField } from '../../../shared/ui/LockableField';
 import { Check, Lock } from 'lucide-react';
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { listActiveUsers } from '../../auth/security/service';
-import { CYLINDER_OPTIONAL_ITEMS, isCylinderOrderType } from '../model';
+import { CYLINDER_OPTIONAL_ITEMS, hasBudget, isCylinderOrderType } from '../model';
 import { SERVICE_ENTRY_ORDER_TYPE_ICONS, SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES } from './constants';
 import { ServiceEntrySection } from './common';
 import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
@@ -18,9 +18,22 @@ const CYLINDER_COMPONENT_ICONS = Object.fromEntries(
   ]),
 );
 
-const ServiceEntryChoiceCard = ({ label, icon, selected, role, onClick, locked = false, iconClass = '', showCheck = false }) => (
+const ServiceEntryChoiceCard = ({
+  label,
+  icon,
+  selected,
+  role,
+  onClick,
+  locked = false,
+  iconClass = '',
+  showCheck = false,
+  disabled = false,
+  title = undefined,
+}) => (
   <button
     type="button"
+    disabled={disabled}
+    title={title}
     role={role}
     aria-checked={selected}
     className={`relative flex min-h-[128px] min-w-[148px] flex-col items-center justify-center gap-2 rounded-lg border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 ${
@@ -46,8 +59,16 @@ const ServiceEntryChoiceCard = ({ label, icon, selected, role, onClick, locked =
 export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false }) => {
   const stageLocked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
   const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, stageLocked, canUnlock);
-  // Backend rejects category/component changes once disassembly has started (disassembly_preparation_locked).
-  const choicesLocked = locked || Boolean(form.disassemblyStartedAt);
+  const started = Boolean(form.disassemblyStartedAt);
+  // Backend rejects category changes once disassembly has started (disassembly_locked).
+  const categoryLocked = locked || started;
+  const getRemovalBlocker = (component) => {
+    if (!started || !form.cylinderOptionalItems.includes(component)) return undefined;
+    if (form.cylinderOptionalItems.length === 1) return 'A desmontagem precisa de ao menos um componente';
+    return form.disassemblyChecklist.some((item) => item.component === component && hasBudget(item))
+      ? 'Este componente já está no orçamento e não pode ser removido'
+      : undefined;
+  };
 
   return (
     <>
@@ -118,7 +139,7 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
       </ServiceEntrySection>
       <ServiceEntrySection title="Identificação inicial" description="A oficina identifica o tipo de peça antes da avaliação e desmontagem.">
         <Field label="Categoria do equipamento" required className="md:col-span-3">
-          <LockableField locked={choicesLocked} showIcon={false} className="service-entry-choice-lock">
+          <LockableField locked={categoryLocked} showIcon={false} className="service-entry-choice-lock">
             <div className="service-entry-order-types" role="radiogroup" aria-label="Categoria do equipamento">
               {Object.entries(SERVICE_ENTRY_ORDER_TYPE_ICONS).map(([type, icon]) => {
                 const selected = form.orderType === type;
@@ -130,7 +151,7 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
                     label={type}
                     icon={icon}
                     selected={selected}
-                    locked={choicesLocked}
+                    locked={categoryLocked}
                     iconClass={SERVICE_ENTRY_ORDER_TYPE_ICON_CLASSES[type] || ''}
                     onClick={() => set('orderType', type)}
                   />
@@ -155,10 +176,11 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
               className="md:col-span-3"
               hint="Marque os componentes existentes. Eles serão avaliados na desmontagem."
             >
-              <LockableField locked={choicesLocked} showIcon={false} className="service-entry-choice-lock">
+              <LockableField locked={locked} showIcon={Boolean(onUnlock)} onUnlock={onUnlock} className="service-entry-choice-lock w-fit pr-9">
                 <div className="service-entry-order-types" role="group" aria-label="Componentes do cilindro">
                   {CYLINDER_OPTIONAL_ITEMS.map((component) => {
                     const selected = form.cylinderOptionalItems.includes(component);
+                    const removalBlocker = getRemovalBlocker(component);
                     return (
                       <ServiceEntryChoiceCard
                         key={component}
@@ -166,7 +188,9 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false })
                         label={component}
                         icon={CYLINDER_COMPONENT_ICONS[component]}
                         selected={selected}
-                        locked={choicesLocked}
+                        locked={locked || Boolean(removalBlocker)}
+                        disabled={Boolean(removalBlocker)}
+                        title={removalBlocker}
                         showCheck
                         onClick={() =>
                           set(

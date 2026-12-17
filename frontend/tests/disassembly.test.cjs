@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-const sourceRoot = path.join(__dirname, '..', 'src', 'features', 'service-orders');
+const sourceRoot = path.join(__dirname, '..', 'src');
 const cache = new Map();
 function loadModule(name) {
   if (cache.has(name)) return cache.get(name);
@@ -18,8 +18,8 @@ function loadModule(name) {
       module,
       exports: module.exports,
       require: (id) => {
-        if (id === './model') return loadModule('model');
-        throw new Error(`Unexpected import: ${id}`);
+        if (!id.startsWith('.')) throw new Error(`Unexpected import: ${id}`);
+        return loadModule(path.join(path.dirname(name), id));
       },
       Date,
       Math,
@@ -35,8 +35,9 @@ function loadModule(name) {
   return module.exports;
 }
 
-const { createEmptyServiceEntry, createEmptyDisassemblyChecklist } = loadModule('model');
-const { getMissingServiceEntryFields } = loadModule('validation');
+const { changeStartedComponents, createEmptyServiceEntry, createEmptyDisassemblyChecklist, getDisassemblySnapshot, selectCylinderComponents } =
+  loadModule('features/service-orders/model');
+const { getMissingServiceEntryFields } = loadModule('features/service-orders/validation');
 
 function prepared() {
   return {
@@ -70,7 +71,6 @@ test('dimensions, components and start are required before advancing', () => {
 test('only confirmed selected components complete the checklist', () => {
   const form = prepared();
   form.disassemblyStartedAt = '2026-01-01T12:00:00+00:00';
-  form.disassemblyComplete = true;
   form.disassemblyChecklist[0].status = 'Conforme';
   assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('Haste: avaliação'));
   form.disassemblyChecklist[0].confirmedAt = '2026-01-01T12:00:00+00:00';
@@ -81,22 +81,74 @@ test('non-cylinder orders need no disassembly checklist', () => {
   assert.equal(getMissingServiceEntryFields({ ...prepared(), orderType: 'Acumulador' }, 'desmontagem').length, 0);
 });
 
+test('changing the selection keeps the data of components that stay and merges legacy names', () => {
+  const previous = [
+    { component: 'Garfo', status: '', budgetItem: 'Garfo novo' },
+    { component: 'Haste', status: '' },
+  ];
+  const { cylinderOptionalItems, disassemblyChecklist } = selectCylinderComponents(['Garfo', 'Olhal', 'Camisa'], previous);
+  assert.equal(cylinderOptionalItems.join(), 'Articulação,Camisa');
+  assert.equal(disassemblyChecklist.map((item) => item.component).join(), 'Articulação,Camisa');
+  assert.equal(disassemblyChecklist[0].budgetItem, 'Garfo novo');
+});
+
+test('the disassembly snapshot sees corrections but ignores budget edits', () => {
+  const form = prepared();
+  const [item] = form.disassemblyChecklist;
+  const snapshot = getDisassemblySnapshot(form);
+  assert.equal(getDisassemblySnapshot({ ...form, disassemblyChecklist: [{ ...item, budgetItem: 'Haste nova' }] }), snapshot);
+  for (const correction of [
+    { disassemblyChecklist: [{ ...item, diagnosis: 'Riscada' }] },
+    { photos: { 'disassemblyChecklist-0': [{ id: 'photo' }] } },
+    { cylinderStroke: '310' },
+    { disassemblyOperator: 'Outro' },
+  ]) {
+    assert.notEqual(getDisassemblySnapshot({ ...form, ...correction }), snapshot);
+  }
+});
+
+test('changing components after the start moves photos with their component and can be undone', () => {
+  const saved = {
+    ...prepared(),
+    disassemblyChecklist: createEmptyDisassemblyChecklist(['Haste', 'Vedação']).map((item) => ({ ...item, status: 'Conforme' })),
+    photos: { arrival: ['a'], 'disassemblyChecklist-0': ['haste'], 'disassemblyChecklist-1': ['vedacao'] },
+  };
+  const removed = { ...saved, ...changeStartedComponents(saved, ['Vedação'], saved) };
+  assert.equal(removed.cylinderOptionalItems.join(), 'Vedação');
+  assert.equal(
+    JSON.stringify(removed.photos),
+    JSON.stringify({ arrival: ['a'], 'disassemblyChecklist-0': ['vedacao'], 'disassemblyChecklist-1': [] }),
+  );
+  const restored = changeStartedComponents(removed, ['Vedação', 'Haste', 'Camisa'], saved);
+  assert.equal(restored.disassemblyChecklist.map((item) => item.component + ':' + item.status).join(), 'Vedação:Conforme,Haste:Conforme,Camisa:');
+  assert.equal(restored.photos['disassemblyChecklist-1'].join(), 'haste');
+});
+
+test('a component added during the budget must be assessed before advancing', () => {
+  const form = { ...prepared(), disassemblyStartedAt: '2026-01-01T12:00:00+00:00' };
+  assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(), 'Haste: avaliação na desmontagem');
+});
+
 test('budget advancement requires an item and positive quantity for every nonconforming component', () => {
   const form = {
     disassemblyChecklist: [
-      { component: 'Haste', status: 'Não conforme', budgetItem: 'Haste nova', budgetQuantity: '1', stockReceived: false },
+      { component: 'Haste', status: 'Não conforme', budgetItem: 'Haste nova', budgetQuantity: '1', stockReceived: true },
       {
         component: 'Vedação',
         status: 'Não conforme',
         budgetItems: [
-          { budgetItem: 'Retentor', budgetQuantity: '1' },
-          { budgetItem: 'Anel O-ring', budgetQuantity: '2' },
+          { budgetItem: 'Retentor', budgetQuantity: '1', stockReceived: true },
+          { budgetItem: 'Anel O-ring', budgetQuantity: '2', stockReceived: true },
         ],
       },
     ],
   };
 
   assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), '');
+
+  form.disassemblyChecklist[0].stockReceived = false;
+  assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), 'Haste — Haste nova: confirmar estoque');
+  form.disassemblyChecklist[0].stockReceived = true;
 
   form.disassemblyChecklist[1].budgetItems[1].budgetQuantity = '0';
   assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), 'Vedação: quantidade');

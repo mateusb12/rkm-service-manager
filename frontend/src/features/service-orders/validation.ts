@@ -1,4 +1,4 @@
-import { getServiceOrderBudgetLines, isCylinderOrderType } from './model';
+import { CYLINDER_DIMENSIONS, getServiceOrderBudgetLines, isCylinderOrderType } from './model';
 import { getReadiness } from '../../shared/validation/readiness';
 
 const REQUIRED_FIELDS_BY_STAGE = {
@@ -21,20 +21,15 @@ const getCylinderDisassemblySetupBlockers = (form) => {
   const operator = String(form.disassemblyOperator || '').trim() ? [] : ['Responsável pela desmontagem'];
   const selectedComponents = Array.isArray(form.cylinderOptionalItems) ? form.cylinderOptionalItems : [];
   const components = selectedComponents.length ? [] : ['componentes do cilindro'];
-  const dimensions = [
-    ['cylinderInternalDiameter', 'Diâmetro interno do cilindro'],
-    ['cylinderExternalDiameter', 'Diâmetro externo do cilindro'],
-    ['cylinderLength', 'Comprimento do cilindro'],
-    ['cylinderStroke', 'Curso do cilindro'],
-    ['cylinderRodDiameter', 'Diâmetro da haste'],
-  ]
-    .filter(([key]) => !Number.isFinite(Number(form[key])) || Number(form[key]) <= 0)
-    .map(([, label]) => label);
+  const dimensions = CYLINDER_DIMENSIONS.filter(({ key }) => !Number.isFinite(Number(form[key])) || Number(form[key]) <= 0).map(
+    ({ label }) => `${label} do cilindro`,
+  );
 
   return { operator, components, dimensions };
 };
 
-export const getCylinderDisassemblyStartReadiness = (form, checklist) => {
+export const getCylinderDisassemblyStartReadiness = (form) => {
+  const checklist = form.disassemblyChecklist;
   const setup = getCylinderDisassemblySetupBlockers(form);
   const blockers = [...setup.operator, ...setup.components, ...setup.dimensions];
 
@@ -54,6 +49,9 @@ export const getMissingServiceEntryFields = (form, stageId) => {
 
   if (stageId === 'orcamento') {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
+    if (form.disassemblyStartedAt && isCylinderOrderType(form.orderType)) {
+      checklist.filter((item) => !item.status).forEach((item) => missing.push(`${item.component}: avaliação na desmontagem`));
+    }
     checklist
       .filter((item) => item.status === 'Não conforme')
       .forEach((item) => {
@@ -95,7 +93,6 @@ export const getMissingServiceEntryFields = (form, stageId) => {
     const setup = getCylinderDisassemblySetupBlockers(form);
     missing.push(...setup.operator);
     if (!form.disassemblyStartedAt) missing.push('início da desmontagem');
-    if (form.disassemblyStartedAt && !form.disassemblyComplete) missing.push('conclusão do checklist');
     missing.push(...setup.components);
     selectedComponents.forEach((component) => {
       const item = checklist.find((checklistItem) => checklistItem.component === component) || { component, status: '', diagnosis: '', solution: '' };

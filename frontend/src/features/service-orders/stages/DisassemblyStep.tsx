@@ -8,7 +8,7 @@ import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
 import { listActiveUsers } from '../../auth/security/service';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
-import { createEmptyDisassemblyChecklist, isCylinderOrderType, updateDisassemblyStatus } from '../model';
+import { CYLINDER_DIMENSIONS, isCylinderOrderType } from '../model';
 import { ServiceEntryChecklistFileField, ServiceEntrySection } from './common';
 import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
 
@@ -37,28 +37,15 @@ export const ServiceOrderDisassemblyStep = ({
   const [unlockedAssessments, setUnlockedAssessments] = useState({});
   const started = Boolean(form.disassemblyStartedAt);
   const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started, canUnlock);
-  const checklist = Array.isArray(form.disassemblyChecklist)
-    ? form.disassemblyChecklist
-    : createEmptyDisassemblyChecklist(form.cylinderOptionalItems);
-  const confirmations = checklist
-    .filter((item) => item.confirmedAt)
-    .map((item) => item.confirmedAt)
-    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-  const lastConfirmationAt = confirmations[confirmations.length - 1];
-  const disassemblyFinishedAt = form.disassemblyComplete && form.disassemblyEndedAt ? form.disassemblyEndedAt : lastConfirmationAt;
+  const checklist = form.disassemblyChecklist;
+  const detailsLocked = (index) => form.stage !== 'desmontagem' && !unlockedAssessments[index];
 
-  const updateItem = (index, key, value) => {
-    if (!started || saving || photoBusy || (checklist[index]?.confirmedAt && !['diagnosis', 'solution'].includes(key))) return;
-    const next = checklist.map((item, itemIndex) =>
-      itemIndex === index
-        ? {
-            ...(key === 'status' ? updateDisassemblyStatus(item, value) : { ...item, [key]: value }),
-          }
-        : item,
+  const updateItem = (index, key, value) =>
+    set(
+      'disassemblyChecklist',
+      checklist.map((item, itemIndex) => (itemIndex === index ? { ...item, [key]: value } : item)),
     );
-    set('disassemblyChecklist', next);
-  };
-  const startReadiness = getCylinderDisassemblyStartReadiness(form, checklist);
+  const startReadiness = getCylinderDisassemblyStartReadiness(form);
 
   return (
     <ServiceEntrySection title="Desmontagem" description="Preserve a identidade da OS e registre como os componentes foram encontrados.">
@@ -87,61 +74,13 @@ export const ServiceOrderDisassemblyStep = ({
             <p className="mt-1 text-xs text-slate-500">Preencha as medidas em milímetros antes de começar a desmontagem.</p>
           </div>
           <div className="md:col-span-3 grid gap-4 md:grid-cols-5">
-            <Field label="Diâmetro interno (mm)" required>
-              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                <TextInput
-                  type="number"
-                  value={form.cylinderInternalDiameter}
-                  disabled={saving}
-                  onChange={(value) => set('cylinderInternalDiameter', value)}
-                  placeholder="Ex.: 80"
-                />
-              </LockableField>
-            </Field>
-            <Field label="Diâmetro externo (mm)" required>
-              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                <TextInput
-                  type="number"
-                  value={form.cylinderExternalDiameter}
-                  disabled={saving}
-                  onChange={(value) => set('cylinderExternalDiameter', value)}
-                  placeholder="Ex.: 95"
-                />
-              </LockableField>
-            </Field>
-            <Field label="Comprimento (mm)" required>
-              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                <TextInput
-                  type="number"
-                  value={form.cylinderLength}
-                  disabled={saving}
-                  onChange={(value) => set('cylinderLength', value)}
-                  placeholder="Ex.: 500"
-                />
-              </LockableField>
-            </Field>
-            <Field label="Curso (mm)" required>
-              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                <TextInput
-                  type="number"
-                  value={form.cylinderStroke}
-                  disabled={saving}
-                  onChange={(value) => set('cylinderStroke', value)}
-                  placeholder="Ex.: 300"
-                />
-              </LockableField>
-            </Field>
-            <Field label="Diâmetro da haste (mm)" required>
-              <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                <TextInput
-                  type="number"
-                  value={form.cylinderRodDiameter}
-                  disabled={saving}
-                  onChange={(value) => set('cylinderRodDiameter', value)}
-                  placeholder="Ex.: 50"
-                />
-              </LockableField>
-            </Field>
+            {CYLINDER_DIMENSIONS.map(({ key, label, placeholder }) => (
+              <Field key={key} label={`${label} (mm)`} required>
+                <LockableField locked={preparationLocked} onUnlock={onUnlock}>
+                  <TextInput type="number" value={form[key]} disabled={saving} onChange={(value) => set(key, value)} placeholder={placeholder} />
+                </LockableField>
+              </Field>
+            ))}
           </div>
           <div className="md:col-span-3 flex flex-wrap items-center gap-3">
             {!started && (
@@ -150,7 +89,7 @@ export const ServiceOrderDisassemblyStep = ({
               </ReadinessButton>
             )}
             {started && <span className="text-sm text-slate-300">Início: {formatOperationalDateTimeBR(form.disassemblyStartedAt)}</span>}
-            {form.disassemblyComplete && (
+            {form.disassemblyEndedAt && (
               <span className="text-sm text-emerald-300">Concluída: {formatOperationalDateTimeBR(form.disassemblyEndedAt)}</span>
             )}
             {!started && <span className="text-xs text-slate-500">O checklist será liberado após salvar o início.</span>}
@@ -221,7 +160,7 @@ export const ServiceOrderDisassemblyStep = ({
                         </button>
                       ))}
                     </div>
-                    {!item.confirmedAt && started && item.status && !item.firstAssessedAt && (
+                    {!item.confirmedAt && started && item.status && (
                       <small className="mt-2 text-amber-300">Avaliação antiga: selecione o resultado para registrar.</small>
                     )}
                   </div>
@@ -260,9 +199,9 @@ export const ServiceOrderDisassemblyStep = ({
                                 label="Evidência fotográfica"
                                 files={form.photos[photoCategory] || []}
                                 category={`desmontagem (${item.component.toLowerCase()})`}
-                                readOnly={Boolean(saving || photoBusy)}
+                                readOnly={Boolean(saving || photoBusy || detailsLocked(index))}
                                 onFiles={(files) => addChecklistPhotos(photoCategory, item.component, files)}
-                                onRemove={(file) => removeChecklistPhoto(photoCategory, file)}
+                                onRemove={(file) => removeChecklistPhoto(photoCategory, file, { keepFile: canUnlock && Boolean(item.confirmedAt) })}
                                 onSelectExisting={(file) => set('photos', { ...form.photos, [photoCategory]: [file] })}
                               />
                             </div>
@@ -276,7 +215,7 @@ export const ServiceOrderDisassemblyStep = ({
                                     {label} <span aria-hidden="true">*</span>
                                   </label>
                                   {item.component === 'Vedação' && key === 'solution' ? (
-                                    <LockableField>
+                                    <LockableField locked={detailsLocked(index)}>
                                       <BulletTextArea
                                         rows={3}
                                         className="service-entry-checklist-notes-input w-full resize-y"
@@ -287,7 +226,7 @@ export const ServiceOrderDisassemblyStep = ({
                                       />
                                     </LockableField>
                                   ) : (
-                                    <LockableField>
+                                    <LockableField locked={detailsLocked(index)}>
                                       <textarea
                                         id={`disassembly-${key}-${index}`}
                                         rows={3}
@@ -310,7 +249,7 @@ export const ServiceOrderDisassemblyStep = ({
                 </div>
               </div>
             )}
-            {(form.disassemblyStartedAt || disassemblyFinishedAt) && (
+            {started && (
               <section className="rounded-lg border border-rkmborder bg-rkmcard2/30 p-3" aria-labelledby="disassembly-summary-title">
                 <h3 id="disassembly-summary-title" className="text-sm font-semibold text-slate-200">
                   Resumo da desmontagem
@@ -322,11 +261,11 @@ export const ServiceOrderDisassemblyStep = ({
                   </div>
                   <div className="rounded-md bg-slate-950/25 px-3 py-2">
                     <span className="block text-xs text-slate-400">Fim</span>
-                    <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(disassemblyFinishedAt)}</time>
+                    <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(form.disassemblyEndedAt)}</time>
                   </div>
                   <div className="rounded-md bg-slate-950/25 px-3 py-2">
                     <span className="block text-xs text-slate-400">Duração total</span>
-                    <span className="mt-0.5 block text-sm text-slate-200">{elapsedTime(form.disassemblyStartedAt, disassemblyFinishedAt)}</span>
+                    <span className="mt-0.5 block text-sm text-slate-200">{elapsedTime(form.disassemblyStartedAt, form.disassemblyEndedAt)}</span>
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">

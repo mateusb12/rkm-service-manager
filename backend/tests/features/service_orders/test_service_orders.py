@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import app
+from features.auth.model import User
 from features.auth.repository import auth_database
 from features.clients.model import Client
 from features.file_storage.model import File
@@ -295,7 +296,7 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
     assert warranty["cylinderOptionalItems"] == ["Camisa", "Vedação"]
     assert warranty["photos"] == photos
     assert warranty["disassemblyStartedAt"] == ""
-    assert warranty["disassemblyComplete"] is False
+    assert warranty["disassemblyEndedAt"] == ""
     assert warranty["disassemblyNotes"] == ""
     assert warranty["disassemblyChecklist"] == [
         {
@@ -303,7 +304,6 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
             "status": "",
             "diagnosis": "",
             "solution": "",
-            "firstAssessedAt": None,
             "confirmedAt": None,
             "confirmedBy": None,
             "budgetItem": "",
@@ -319,7 +319,6 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
             "status": "",
             "diagnosis": "",
             "solution": "",
-            "firstAssessedAt": None,
             "confirmedAt": None,
             "confirmedBy": None,
             "budgetItem": "",
@@ -519,7 +518,7 @@ def test_mechanic_can_save_cylinder_dimensions_in_disassembly(service_orders_cli
     assert update.json["cylinderStroke"] == "300"
 
 
-def test_pcp_cannot_fill_cylinder_dimensions(service_orders_client):
+def test_pcp_can_fill_cylinder_dimensions(service_orders_client):
     response = service_orders_client.post(
         "/service-orders",
         headers=login(service_orders_client, "pcp@rkm.com.br"),
@@ -624,7 +623,7 @@ def test_pcp_can_update_receiving_and_workshop_data_on_advanced_order(service_or
             "stage": "identificacao",
             "invoiceFileId": "f-invoice-pcp-1",
             "invoiceNumber": "NF-PCP-1",
-            "disassemblyNotes": "Tentativa indevida do PCP",
+            "disassemblyNotes": "Atualizado pelo PCP",
         },
     )
 
@@ -637,7 +636,7 @@ def test_pcp_can_update_receiving_and_workshop_data_on_advanced_order(service_or
         database = auth_database.session()
         try:
             order = database.get(ServiceOrder, "OS-20265588")
-            assert order.payload["disassemblyNotes"] == "Tentativa indevida do PCP"
+            assert order.payload["disassemblyNotes"] == "Atualizado pelo PCP"
         finally:
             database.close()
 
@@ -647,7 +646,7 @@ def _new_cylinder(client, headers, number="30991", components=None):
     response = create_service_order_as_admin(client, {
         **order_payload(number), "orderType": "Cilindro hidráulico",
         "cylinderOptionalItems": selected,
-        "disassemblyChecklist": [{"component": name, "status": "", "notes": ""} for name in selected],
+        "disassemblyChecklist": [{"component": name, "status": ""} for name in selected],
     })
     assert response.status_code == 201
     return response.json
@@ -661,6 +660,24 @@ def _prepared(order):
     return {**order, "disassemblyOperator": "Mecânico RKM", "cylinderInternalDiameter": "80",
             "cylinderExternalDiameter": "95", "cylinderLength": "500", "cylinderStroke": "300",
             "cylinderRodDiameter": "50"}
+
+
+def _assess(client, headers, order, index, status, **details):
+    checklist = [dict(item) for item in order["disassemblyChecklist"]]
+    checklist[index].update(status=status, **details)
+    return _put_order(client, headers, order, disassemblyAction="assess", disassemblyIndex=index,
+                      disassemblyChecklist=checklist)
+
+
+def _started_cylinder(client, headers, number, components):
+    response = _put_order(client, headers, _prepared(_new_cylinder(client, headers, number, components)),
+                          disassemblyAction="start")
+    assert response.status_code == 200, response.json
+    return response.json
+
+
+def _assert_rejected(response, error):
+    assert (response.status_code, response.json.get("error")) == (409, error)
 
 
 def _repair_order(client, number, checklist_item=None):
@@ -687,86 +704,279 @@ def _repair_order(client, number, checklist_item=None):
     return response.json
 
 
-def test_disassembly_start_requires_dimensions_and_is_server_owned(service_orders_client):
+def test_disassembly_start_requires_preparation_and_happens_once(service_orders_client):
     client = service_orders_client
     headers = login(client)
     order = _new_cylinder(client, headers)
-    assert not order.get("disassemblyStartedAt")
-    rejected = _put_order(client, headers, order, disassemblyAction="start")
-    assert rejected.status_code == 409
-    assert rejected.json["error"] == "disassembly_preparation_incomplete"
+    _assert_rejected(_put_order(client, headers, order, disassemblyAction="start"), "disassembly_preparation_incomplete")
+    for invalid in ("", "0", "-1", "nan", "inf", "abc"):
+        _assert_rejected(
+            _put_order(client, headers, _prepared(order), disassemblyAction="start", cylinderStroke=invalid),
+            "disassembly_preparation_incomplete",
+        )
     started = _put_order(client, headers, _prepared(order), disassemblyAction="start")
     assert started.status_code == 200
     assert started.json["disassemblyStartedAt"].endswith("+00:00")
-    duplicate = _put_order(client, headers, started.json, disassemblyAction="start")
-    assert duplicate.status_code == 409
-    assert duplicate.json["error"] == "disassembly_already_started"
+    _assert_rejected(_put_order(client, headers, started.json, disassemblyAction="start"), "disassembly_locked")
 
 
-def test_disassembly_assessment_locks_result_and_allows_mechanic_budget_update(service_orders_client):
+def test_components_are_only_assessed_after_the_start_and_one_action_at_a_time(service_orders_client):
     client = service_orders_client
     headers = login(client)
-    order = _new_cylinder(client, headers, "30992")
-    before = _put_order(client, headers, _prepared(order), disassemblyChecklist=[
-        {"component": "Haste", "status": "Conforme", "notes": ""},
-        {"component": "Vedação", "status": "", "notes": ""},
-    ])
-    assert before.status_code == 409
-    assert before.json["error"] == "evaluation_before_start"
-    started = _put_order(client, headers, _prepared(order), disassemblyAction="start").json
-    first = _put_order(client, headers, started, disassemblyAction="assess", disassemblyIndex=0,
-                       disassemblyChecklist=[{**started["disassemblyChecklist"][0], "status": "Conforme"}, started["disassemblyChecklist"][1]])
+    order = _prepared(_new_cylinder(client, headers, "30992"))
+    assessed_checklist = [{"component": "Haste", "status": "Conforme"}, {"component": "Vedação", "status": ""}]
+    _assert_rejected(_put_order(client, headers, order, disassemblyChecklist=assessed_checklist), "evaluation_before_start")
+    _assert_rejected(_assess(client, headers, order, 0, "Conforme"), "evaluation_before_start")
+
+    started = _put_order(client, headers, order, disassemblyAction="start").json
+    without_action = [{**started["disassemblyChecklist"][0], "status": "Conforme"}, started["disassemblyChecklist"][1]]
+    _assert_rejected(_put_order(client, headers, started, disassemblyChecklist=without_action), "disassembly_locked")
+    for invalid_index in (None, -1, 2, "0"):
+        _assert_rejected(
+            _put_order(client, headers, started, disassemblyAction="assess", disassemblyIndex=invalid_index),
+            "invalid_disassembly_action",
+        )
+    _assert_rejected(_assess(client, headers, started, 0, "Talvez"), "invalid_disassembly_action")
+
+    first = _assess(client, headers, started, 0, "Conforme")
     assert first.status_code == 200
-    stale = _put_order(client, headers, started, disassemblyAction="assess", disassemblyIndex=0,
-                       disassemblyChecklist=[{**started["disassemblyChecklist"][0], "status": "Conforme"}, started["disassemblyChecklist"][1]])
-    assert stale.status_code == 409
-    assert stale.json["error"] == "stale_service_order"
-    item = first.json["disassemblyChecklist"][0]
-    assert item["confirmedBy"]["id"]
-    assert item["confirmedAt"].endswith("+00:00")
-    assert not first.json["disassemblyComplete"]
-    tampered = _put_order(client, headers, first.json, disassemblyAction="assess", disassemblyIndex=0,
-                          disassemblyChecklist=[{**item, "status": "Não conforme"}, first.json["disassemblyChecklist"][1]])
-    assert tampered.status_code == 409
-    assert tampered.json["error"] == "confirmed_evaluation_locked"
-    assert _put_order(client, headers, first.json, orderType="Acumulador").status_code == 409
-    budget_update = _put_order(client, headers, first.json, disassemblyChecklist=[
-        {**item, "budgetItem": "Haste nova", "budgetQuantity": "1"}, first.json["disassemblyChecklist"][1]])
-    assert budget_update.status_code == 200
-    assert budget_update.json["disassemblyChecklist"][0]["budgetItem"] == "Haste nova"
-    reloaded = client.get(f"/service-orders/{order['id']}", headers=headers)
-    assert reloaded.json["disassemblyChecklist"][0]["confirmedAt"] == item["confirmedAt"]
+    assert first.json["disassemblyChecklist"][0]["confirmedBy"]["id"]
+    assert first.json["disassemblyChecklist"][0]["confirmedAt"].endswith("+00:00")
+    assert first.json["disassemblyEndedAt"] == ""
+    _assert_rejected(_assess(client, headers, started, 0, "Conforme"), "stale_service_order")
 
 
-def test_last_assessment_finishes_checklist_and_advance_requires_justification(service_orders_client):
+def test_mechanic_cannot_change_what_disassembly_locked(service_orders_client):
     client = service_orders_client
     headers = login(client)
-    order = _new_cylinder(client, headers, "30993", ["Vedação"])
-    started = _put_order(client, headers, _prepared(order), disassemblyAction="start").json
-    assessed = _put_order(client, headers, started, disassemblyAction="assess", disassemblyIndex=0,
-                          disassemblyChecklist=[{**started["disassemblyChecklist"][0], "status": "Não conforme"}])
-    assert assessed.status_code == 200
-    assert assessed.json["disassemblyComplete"] is True
-    assert assessed.json["disassemblyEndedAt"].endswith("+00:00")
-    assert assessed.json["stage"] == "desmontagem"
+    started = _started_cylinder(client, headers, "30980", ["Haste", "Vedação"])
+    order = _assess(client, headers, started, 0, "Não conforme").json
+    haste, vedacao = order["disassemblyChecklist"]
+
+    _assert_rejected(_assess(client, headers, order, 0, "Conforme"), "disassembly_locked")
+    for change in (
+        {"cylinderStroke": "999"},
+        {"disassemblyOperator": "Outro mecânico"},
+        {"cylinderOptionalItems": ["Haste"]},
+        {"cylinderOptionalItems": []},
+        {"disassemblyChecklist": [haste]},
+        {"disassemblyChecklist": [vedacao, haste]},
+        {"disassemblyChecklist": [{**haste, "status": "Conforme"}, vedacao]},
+    ):
+        _assert_rejected(_put_order(client, headers, order, **change), "disassembly_locked")
+
+    details = _put_order(client, headers, order, disassemblyChecklist=[
+        {**haste, "diagnosis": "Riscada", "solution": "Trocar", "budgetItem": "Haste nova"}, vedacao])
+    assert details.status_code == 200
+    saved = details.json["disassemblyChecklist"][0]
+    assert (saved["diagnosis"], saved["budgetItem"]) == ("Riscada", "Haste nova")
+    assert saved["confirmedAt"] == haste["confirmedAt"]
+
+
+def test_client_cannot_forge_disassembly_records(service_orders_client):
+    client = service_orders_client
+    headers = login(client)
+    forged = {"disassemblyStartedAt": "2020-01-01T00:00:00+00:00", "disassemblyEndedAt": "2020-01-01T00:00:00+00:00"}
+    order = _new_cylinder(client, headers, "30981", ["Haste"])
+    saved = _put_order(client, headers, order, **forged)
+    assert saved.status_code == 200
+    assert (saved.json["disassemblyStartedAt"], saved.json["disassemblyEndedAt"]) == ("", "")
+
+    started = _put_order(client, headers, _prepared(saved.json), disassemblyAction="start").json
+    forged_item = {**started["disassemblyChecklist"][0], "confirmedAt": "2020-01-01T00:00:00+00:00", "confirmedBy": {"id": "x"}}
+    saved = _put_order(client, headers, started, **forged, disassemblyChecklist=[forged_item])
+    assert saved.status_code == 200
+    assert saved.json["disassemblyStartedAt"] == started["disassemblyStartedAt"]
+    assert saved.json["disassemblyEndedAt"] == ""
+    assert saved.json["disassemblyChecklist"][0]["confirmedAt"] is None
+
+
+def _in_stage(client, headers, order, stage):
+    with app.app_context():
+        database = auth_database.session()
+        saved = database.get(ServiceOrder, order["id"])
+        saved.payload = {**saved.payload, "stage": stage}
+        database.commit()
+        database.close()
+    return client.get(f"/service-orders/{order['id']}", headers=headers).json
+
+
+@pytest.mark.parametrize("role", ["admin", "pcp", "workshop_supervisor", "commercial_supervisor"])
+def test_admin_roles_can_correct_the_disassembly_in_every_stage(service_orders_client, role):
+    client = service_orders_client
+    with app.app_context():
+        database = auth_database.session()
+        database.query(User).filter_by(email="pcp@rkm.com.br").one().role = role
+        database.commit()
+        database.close()
+    admin = login(client, "pcp@rkm.com.br")
+    mechanic = login(client)
+    order = _started_cylinder(client, mechanic, "30983", ["Haste"])
+    order = _assess(client, mechanic, order, 0, "Não conforme", diagnosis="Riscada", solution="Trocar").json
+
+    for stage in ("desmontagem", "orcamento", "reparo", "entrega"):
+        order = _in_stage(client, admin, order, stage)
+        item = order["disassemblyChecklist"][0]
+        corrected = _put_order(
+            client, admin, order, cylinderStroke="310", disassemblyOperator=f"Mecânico {stage}",
+            disassemblyChecklist=[{**item, "diagnosis": f"Empenada {stage}", "solution": "Usinar"}],
+            photos={**order["photos"], "disassemblyChecklist-0": [{"id": f"photo-{stage}"}]},
+        )
+        assert corrected.status_code == 200, corrected.json
+        saved = client.get(f"/service-orders/{order['id']}", headers=admin).json
+        assert saved["stage"] == stage
+        assert saved["disassemblyOperator"] == f"Mecânico {stage}"
+        assert saved["disassemblyChecklist"][0]["diagnosis"] == f"Empenada {stage}"
+        assert saved["disassemblyChecklist"][0]["confirmedAt"] == item["confirmedAt"]
+        assert saved["photos"]["disassemblyChecklist-0"] == [{"id": f"photo-{stage}"}]
+        without_photo = _put_order(client, admin, saved, photos={**saved["photos"], "disassemblyChecklist-0": []})
+        assert without_photo.status_code == 200, without_photo.json
+        reassessed = _assess(client, admin, without_photo.json, 0, "Conforme", diagnosis="", solution="")
+        assert reassessed.status_code == 200, reassessed.json
+        order = _assess(client, admin, reassessed.json, 0, "Não conforme", diagnosis="Riscada", solution="Trocar").json
+
+
+def _with_components(order, *components):
+    """Build the change the screen sends: kept items first, new ones empty, photos following their component."""
+    saved = {item["component"]: (item, order["photos"].get(f"disassemblyChecklist-{position}", []))
+             for position, item in enumerate(order["disassemblyChecklist"])}
+    chosen = [saved.get(name, ({"component": name, "status": ""}, [])) for name in components]
+    photos = {key: value for key, value in order["photos"].items() if not key.startswith("disassemblyChecklist-")}
+    photos.update({f"disassemblyChecklist-{position}": files for position, (_, files) in enumerate(chosen)})
+    return {"cylinderOptionalItems": list(components), "disassemblyChecklist": [item for item, _ in chosen], "photos": photos}
+
+
+@pytest.mark.parametrize("stage", ["desmontagem", "orcamento", "reparo", "entrega"])
+def test_admin_adds_and_removes_components_after_start(service_orders_client, stage):
+    client = service_orders_client
+    mechanic = login(client)
+    admin = login(client, "pcp@rkm.com.br")
+    order = _started_cylinder(client, mechanic, "30985", ["Haste", "Vedação"])
+    order = _assess(client, mechanic, order, 0, "Conforme").json
+    order = _assess(client, mechanic, order, 1, "Não conforme", diagnosis="Vazamento", solution="Trocar").json
+    order = _put_order(client, mechanic, order, photos={**order["photos"], "disassemblyChecklist-1": [{"id": "leak"}]}).json
+    order = _in_stage(client, admin, order, stage)
+    vedacao = order["disassemblyChecklist"][1]
+
+    if stage in ("desmontagem", "reparo"):
+        own_view = client.get(f"/service-orders/{order['id']}", headers=mechanic).json
+        _assert_rejected(_put_order(client, mechanic, own_view, **_with_components(own_view, "Haste", "Vedação", "Camisa")),
+                         "disassembly_locked")
+    preassessed = _with_components(order, "Haste", "Vedação", "Camisa")
+    preassessed["disassemblyChecklist"][2]["status"] = "Conforme"
+    for invalid in (
+        preassessed,
+        _with_components(order),
+        _with_components(order, "Haste", "Vedação", "Vedação"),
+        {**_with_components(order, "Haste", "Vedação", "Camisa"), "cylinderOptionalItems": ["Haste", "Vedação"]},
+    ):
+        _assert_rejected(_put_order(client, admin, order, **invalid), "disassembly_locked")
+
+    changed = _put_order(client, admin, order, **_with_components(order, "Vedação", "Camisa"))
+    assert changed.status_code == 200, changed.json
+    assert changed.json["cylinderOptionalItems"] == ["Vedação", "Camisa"]
+    assert changed.json["disassemblyChecklist"][0] == vedacao
+    assert changed.json["disassemblyChecklist"][1]["confirmedAt"] is None
+    assert changed.json["photos"]["disassemblyChecklist-0"] == [{"id": "leak"}]
+    assert changed.json["disassemblyEndedAt"] == ("" if stage == "desmontagem" else order["disassemblyEndedAt"])
+
+    assessed = _assess(client, admin, changed.json, 1, "Conforme")
+    assert assessed.status_code == 200, assessed.json
+    camisa = assessed.json["disassemblyChecklist"][1]
+    assert assessed.json["disassemblyEndedAt"] == (camisa["confirmedAt"] if stage == "desmontagem" else order["disassemblyEndedAt"])
+
+
+@pytest.mark.parametrize("budget", [{"budgetItem": "Retentor"}, {"budgetItems": [{"budgetItem": "Retentor"}]}])
+def test_component_with_budget_cannot_be_removed(service_orders_client, budget):
+    client = service_orders_client
     admin = login(client, "admin@rkm.com.br")
-    rejected = _put_order(client, admin, assessed.json, stage="orcamento")
-    assert rejected.status_code == 409
-    assert rejected.json["error"] == "justification_required"
-    confirmed = _put_order(client, admin, assessed.json, stage="orcamento",
-                           disassemblyChecklist=[{**assessed.json["disassemblyChecklist"][0], "notes": "Vazamento"}])
-    assert confirmed.status_code == 200
-    assert confirmed.json["disassemblyComplete"] is True
-    assert confirmed.json["disassemblyEndedAt"].endswith("+00:00")
-    assert confirmed.json["stage"] == "orcamento"
-    budget = _put_order(client, admin, confirmed.json, disassemblyChecklist=[
-        {**confirmed.json["disassemblyChecklist"][0], "budgetItem": "Jogo de vedações", "budgetQuantity": "1"}])
+    order = _started_cylinder(client, admin, "30986", ["Haste", "Vedação"])
+    order = _assess(client, admin, order, 1, "Não conforme", **budget).json
+    _assert_rejected(_put_order(client, admin, order, **_with_components(order, "Haste")), "disassembly_locked")
+    assert _put_order(client, admin, order, **_with_components(order, "Vedação")).status_code == 200
+
+
+def test_removing_the_last_pending_component_ends_the_disassembly(service_orders_client):
+    client = service_orders_client
+    admin = login(client, "admin@rkm.com.br")
+    order = _started_cylinder(client, admin, "30987", ["Haste", "Vedação"])
+    order = _assess(client, admin, order, 0, "Conforme").json
+    assert order["disassemblyEndedAt"] == ""
+    order = _put_order(client, admin, order, **_with_components(order, "Haste")).json
+    assert order["disassemblyEndedAt"] == order["disassemblyChecklist"][0]["confirmedAt"]
+
+
+def test_added_component_must_be_assessed_before_leaving_the_budget(service_orders_client):
+    client = service_orders_client
+    admin = login(client, "admin@rkm.com.br")
+    order = _started_cylinder(client, admin, "30988", ["Haste"])
+    order = _assess(client, admin, order, 0, "Conforme").json
+    order = _in_stage(client, admin, order, "orcamento")
+    order = _put_order(client, admin, order, approvalAction="approve").json
+    order = _put_order(client, admin, order, **_with_components(order, "Haste", "Camisa")).json
+    _assert_rejected(_put_order(client, admin, order, stage="reparo"), "disassembly_incomplete")
+    order = _assess(client, admin, order, 1, "Conforme").json
+    assert _put_order(client, admin, order, stage="reparo").status_code == 200
+
+
+def test_mechanic_cannot_change_assessment_details_after_disassembly(service_orders_client):
+    client = service_orders_client
+    mechanic = login(client)
+    order = _started_cylinder(client, mechanic, "30984", ["Haste"])
+    order = _assess(client, mechanic, order, 0, "Não conforme", diagnosis="Riscada", solution="Trocar").json
+    order = _in_stage(client, mechanic, order, "reparo")
+    changed = [{**order["disassemblyChecklist"][0], "diagnosis": "Outro"}]
+    _assert_rejected(_put_order(client, mechanic, order, disassemblyChecklist=changed), "disassembly_locked")
+
+
+@pytest.mark.parametrize("email", ["admin@rkm.com.br", "pcp@rkm.com.br"])
+def test_admin_roles_can_correct_preparation_and_reassess(service_orders_client, email):
+    client = service_orders_client
+    admin = login(client, email)
+    started = _started_cylinder(client, login(client), "30982", ["Haste"])
+    order = _assess(client, login(client), started, 0, "Conforme").json
+    order = client.get(f"/service-orders/{order['id']}", headers=admin).json
+
+    corrected = _put_order(client, admin, order, cylinderStroke="310", disassemblyOperator="Outro mecânico")
+    assert corrected.status_code == 200
+    assert (corrected.json["cylinderStroke"], corrected.json["disassemblyOperator"]) == ("310", "Outro mecânico")
+    _assert_rejected(_put_order(client, admin, corrected.json, orderType="Acumulador"), "disassembly_locked")
+
+    reassessed = _assess(client, admin, corrected.json, 0, "Não conforme", diagnosis="Riscada", solution="Trocar")
+    assert reassessed.status_code == 200
+    before, after = corrected.json["disassemblyChecklist"][0], reassessed.json["disassemblyChecklist"][0]
+    assert after["confirmedAt"] > before["confirmedAt"]
+    assert after["confirmedBy"] != before["confirmedBy"]
+    assert reassessed.json["disassemblyEndedAt"] == corrected.json["disassemblyEndedAt"]
+
+
+def test_advance_requires_every_assessment_and_the_details_of_nonconformities(service_orders_client):
+    client = service_orders_client
+    mechanic = login(client)
+    admin = login(client, "admin@rkm.com.br")
+    prepared = _prepared(_new_cylinder(client, mechanic, "30993", ["Vedação"]))
+    _assert_rejected(_put_order(client, admin, prepared, stage="orcamento"), "disassembly_incomplete")
+    started = _put_order(client, mechanic, prepared, disassemblyAction="start").json
+    _assert_rejected(_put_order(client, mechanic, started, stage="orcamento"), "disassembly_incomplete")
+
+    assessed = _assess(client, mechanic, started, 0, "Não conforme").json
+    assert assessed["disassemblyEndedAt"] == assessed["disassemblyChecklist"][0]["confirmedAt"]
+    assert assessed["stage"] == "desmontagem"
+    _assert_rejected(_put_order(client, mechanic, assessed, stage="orcamento"), "diagnosis_and_solution_required")
+
+    detailed = [{**assessed["disassemblyChecklist"][0], "diagnosis": "Vazamento", "solution": "Trocar"}]
+    advanced = _put_order(client, mechanic, assessed, stage="orcamento", disassemblyChecklist=detailed)
+    assert advanced.status_code == 200
+    assert advanced.json["stage"] == "orcamento"
+
+    order = client.get(f"/service-orders/{assessed['id']}", headers=admin).json
+    item = order["disassemblyChecklist"][0]
+    budget = _put_order(client, admin, order, disassemblyChecklist=[
+        {**item, "budgetItem": "Jogo de vedações", "budgetQuantity": "1"}])
     assert budget.status_code == 200, budget.json
     assert budget.json["disassemblyChecklist"][0]["budgetItem"] == "Jogo de vedações"
-    assert budget.json["disassemblyChecklist"][0]["confirmedAt"] == confirmed.json["disassemblyChecklist"][0]["confirmedAt"]
-    stale_after_advance = _put_order(client, headers, confirmed.json, disassemblyNotes="Formulário antigo")
-    assert stale_after_advance.status_code == 409
-    assert stale_after_advance.json["error"] == "stale_service_order"
+    assert budget.json["disassemblyChecklist"][0]["confirmedAt"] == item["confirmedAt"]
+    _assert_rejected(_put_order(client, admin, order, disassemblyNotes="Formulário antigo"), "stale_service_order")
 
 
 def test_legacy_and_non_cylinder_orders_keep_their_workflow(service_orders_client):
@@ -775,12 +985,13 @@ def test_legacy_and_non_cylinder_orders_keep_their_workflow(service_orders_clien
     legacy = client.post("/service-orders", headers=headers, json={
         **order_payload("30994"), "orderType": "Cilindro hidráulico", "stage": "orcamento",
         "disassemblyStartedAt": "2025-01-02T10:00", "disassemblyChecklist": [
-            {"component": "Haste", "status": "Conforme", "notes": ""}],
+            {"component": "Haste", "status": "Conforme", "notes": "Sem folga"}],
     })
     assert legacy.status_code == 201
-    updated = _put_order(client, headers, legacy.json, stage="reparo", diagnosis="Orçamento histórico")
-    assert updated.status_code == 200
-    assert updated.json["disassemblyChecklist"][0].get("confirmedAt") is None
+    updated = _put_order(client, headers, legacy.json, diagnosis="Orçamento histórico")
+    assert updated.status_code == 200, updated.json
+    assert updated.json["disassemblyChecklist"][0]["diagnosis"] == "Sem folga"
+    assert updated.json["disassemblyChecklist"][0]["confirmedAt"] is None
     assert updated.json["disassemblyStartedAt"] == "2025-01-02T10:00"
     other = client.post("/service-orders", headers=headers, json={**order_payload("30995"), "orderType": "Acumulador"})
     assert other.status_code == 201
@@ -808,20 +1019,7 @@ def test_confirmed_photo_cannot_be_deleted_directly(service_orders_client):
     assert delete.json["error"] == "confirmed_evidence_locked"
 
 
-def test_pcp_can_start_and_confirm_disassembly(service_orders_client):
-    client = service_orders_client
-    admin = login(client, "admin@rkm.com.br")
-    pcp = login(client, "pcp@rkm.com.br")
-    order = _new_cylinder(client, admin, "30997", ["Haste"])
-    attempted = _put_order(client, pcp, _prepared(order), disassemblyAction="start")
-    assert attempted.status_code == 200
-    started = attempted.json
-    attempted = _put_order(client, pcp, started, disassemblyAction="assess", disassemblyIndex=0)
-    assert attempted.status_code == 409
-    assert attempted.json["error"] == "invalid_assessment"
-
-
-def test_legacy_in_disassembly_requires_explicit_new_start_without_inventing_assessment_time(service_orders_client):
+def test_legacy_result_without_confirmation_must_be_assessed_again(service_orders_client):
     client = service_orders_client
     headers = login(client)
     order = _new_cylinder(client, headers, "30998", ["Haste"])
@@ -829,31 +1027,19 @@ def test_legacy_in_disassembly_requires_explicit_new_start_without_inventing_ass
         database = auth_database.session()
         saved = database.get(ServiceOrder, order["id"])
         saved.payload = {**saved.payload, "disassemblyStartedAt": "2025-01-02T10:00",
-                         "disassemblyChecklist": [{"component": "Haste", "status": "Conforme", "notes": ""}]}
+                         "disassemblyEndedAt": "2025-01-02T12:00",
+                         "disassemblyChecklist": [{"component": "Haste", "status": "Conforme", "notes": "Riscada"}]}
         database.commit()
         database.close()
     legacy = client.get(f"/service-orders/{order['id']}", headers=headers).json
-    assert legacy["disassemblyChecklist"][0].get("firstAssessedAt") is None
-    started = _put_order(client, headers, _prepared(legacy), disassemblyAction="start")
-    assert started.status_code == 200
-    assert started.json["disassemblyStartedAt"].endswith("+00:00")
-    assert started.json["disassemblyStartedAt"] != "2025-01-02T10:00"
-    assert started.json["disassemblyChecklist"][0].get("firstAssessedAt") is None
-    reassessed = _put_order(client, headers, started.json, disassemblyAction="assess", disassemblyIndex=0,
-                            disassemblyChecklist=[{**started.json["disassemblyChecklist"][0], "status": "Conforme"}])
-    assert reassessed.status_code == 200, reassessed.json
-    assert reassessed.json["disassemblyChecklist"][0]["firstAssessedAt"].endswith("+00:00")
-
-
-def test_conforming_component_can_be_confirmed_immediately_after_assessment(service_orders_client):
-    client = service_orders_client
-    headers = login(client)
-    order = _new_cylinder(client, headers, "30999", ["Camisa"])
-    started = _put_order(client, headers, _prepared(order), disassemblyAction="start").json
-    assessed = _put_order(client, headers, started, disassemblyAction="assess", disassemblyIndex=0,
-                          disassemblyChecklist=[{**started["disassemblyChecklist"][0], "status": "Conforme"}]).json
-    assert assessed["disassemblyChecklist"][0]["confirmedAt"]
-    assert assessed["disassemblyComplete"] is True
+    _assert_rejected(_put_order(client, headers, legacy, stage="orcamento"), "disassembly_incomplete")
+    assessed = _assess(client, headers, _prepared(legacy), 0, "Não conforme")
+    _assert_rejected(assessed, "disassembly_locked")
+    assessed = _assess(client, headers, legacy, 0, "Não conforme", solution="Trocar")
+    assert assessed.status_code == 200, assessed.json
+    assert assessed.json["disassemblyChecklist"][0]["confirmedAt"]
+    assert assessed.json["disassemblyChecklist"][0]["diagnosis"] == "Riscada"
+    assert assessed.json["disassemblyEndedAt"] == "2025-01-02T12:00"
 
 
 def test_mechanic_updates_preserve_receiving_fields_and_photos(service_orders_client):

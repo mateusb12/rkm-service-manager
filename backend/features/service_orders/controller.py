@@ -20,7 +20,7 @@ except ImportError:
 
 from .model import ArrivalMethod, ServiceOrder, ServiceOrderStageChange
 from . import service_order_orchestrator as orchestrator
-from .disassembly import is_cylinder, normalize_disassembly_checklist
+from .disassembly import apply_disassembly_transition, normalize_disassembly_checklist
 try:
     from ..clients.repository import find_client
     from ..file_storage.repository import find_record_by_id
@@ -80,15 +80,6 @@ def _validated_payload():
     normalized.pop("client", None)
     normalized.pop("arrivalMethod", None)
     normalized = normalize_disassembly_checklist(normalized)
-    if authorization_role(g.current_user.role) == "pcp":
-        for field in (
-            "cylinderInternalDiameter",
-            "cylinderExternalDiameter",
-            "cylinderLength",
-            "cylinderStroke",
-            "cylinderRodDiameter",
-        ):
-            normalized.pop(field, None)
     return normalized, data["clientId"], data.get("invoiceFileId"), None
 
 
@@ -186,10 +177,6 @@ def create_order():
         return jsonify({"error": "service_order_stage_restricted"}), 403
     if payload.get("disassemblyAction"):
         return jsonify({"error": "save_order_before_disassembly"}), 409
-    if role == "pcp":
-        for field in ("disassemblyAction", "disassemblyIndex", "disassemblyStartedAt", "disassemblyEndedAt",
-                      "disassemblyComplete", "disassemblyChecklist"):
-            payload.pop(field, None)
     database = session()
     client = find_client(database, client_id)
     if not client:
@@ -204,14 +191,13 @@ def create_order():
         database.close()
         return jsonify({"error": "invoice_file_not_found"}), 400
     now = datetime.now(timezone.utc)
-    if is_cylinder(payload) and payload["stage"] in {"recebimento", "identificacao", "desmontagem"}:
-        payload["disassemblyStartedAt"] = ""
-        payload["disassemblyEndedAt"] = ""
-        payload["disassemblyComplete"] = False
-        for item in payload.get("disassemblyChecklist") or []:
-            if item.get("status") or item.get("firstAssessedAt") or item.get("confirmedAt") or item.get("confirmedBy"):
-                database.close()
-                return jsonify({"error": "evaluation_before_start"}), 409
+    if payload["stage"] in {"recebimento", "identificacao", "desmontagem"}:
+        error = apply_disassembly_transition(
+            {}, payload, g.current_user, payload["stage"], payload["stage"], can_correct=False
+        )
+        if error:
+            database.close()
+            return jsonify({"error": error}), 409
     payload["updatedAt"] = now.isoformat()
     try:
         order = create_service_order(
@@ -252,9 +238,7 @@ def update_order(order_id: str):
         order = database.query(ServiceOrder).filter_by(id=normalized_id).with_for_update().one_or_none()
         if not order:
             return jsonify({"error": "service_order_not_found"}), 404
-        workflow = orchestrator.update_service_order(
-            order.payload, payload, g.current_user, current_status=order.status
-        )
+        workflow = orchestrator.update_service_order(order.payload, payload, g.current_user)
         if workflow.error:
             status_code = 403 if workflow.error == "service_order_update_restricted" else 409
             return jsonify({"error": workflow.error}), status_code
@@ -273,7 +257,7 @@ def update_order(order_id: str):
         )
         if invoice_file_id and not invoice_file:
             return jsonify({"error": "invoice_file_not_found"}), 400
-        if authorization_role(g.current_user.role) not in {"mechanic", "workshop_supervisor", "commercial"}:
+        if authorization_role(g.current_user.role) != "mechanic":
             order.client_id = client.id
             order.invoice_file_id = invoice_file.id if invoice_file else None
             order.arrival_method = (

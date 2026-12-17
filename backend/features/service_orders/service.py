@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .disassembly import DIMENSIONS
 from .model import ArrivalMethod, ServiceOrder
 from .repository import save_service_order
 from .stages import STAGE_STATUSES, parse_stage
@@ -19,9 +20,7 @@ _ORDER_NUMBER_PATTERN = re.compile(r"^OS-LD\.TC-(\d{4})-(\d+)$", re.IGNORECASE)
 _WARRANTY_RETRY_LIMIT = 5
 _WARRANTY_COPY_FIELDS = (
     "orderType", "clientReference", "equipment", "hydraulic", "pneumatic",
-    "fluidApplication", "equipmentLocation", "cylinderInternalDiameter",
-    "cylinderExternalDiameter", "cylinderLength", "cylinderStroke",
-    "cylinderRodDiameter", "cylinderOptionalItems", "cylinderOptionalItemsOther",
+    "fluidApplication", "equipmentLocation", *DIMENSIONS, "cylinderOptionalItems", "cylinderOptionalItemsOther",
     "invoiceNumber", "expectedDeliveryDate", "urgent", "requester", "openingDate",
     "receivedBy", "seller", "deliveredBy", "receivedAccessories", "shippingNotes",
 )
@@ -85,7 +84,6 @@ def _empty_disassembly_item(component: str) -> dict:
         "status": "",
         "diagnosis": "",
         "solution": "",
-        "firstAssessedAt": None,
         "confirmedAt": None,
         "confirmedBy": None,
         "budgetItem": "",
@@ -127,7 +125,6 @@ def _build_warranty_payload(
             "photos": deepcopy(original.get("photos") or {}),
             "disassemblyStartedAt": "",
             "disassemblyEndedAt": "",
-            "disassemblyComplete": False,
             "disassemblyControlled": False,
             "disassemblyOperator": "",
             "disassemblyNotes": "",

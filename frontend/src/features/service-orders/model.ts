@@ -36,6 +36,14 @@ export const CYLINDER_ORDER_TYPES = ['Cilindro hidráulico', 'Cilindro pneumáti
 
 export const isCylinderOrderType = (orderType) => orderType === 'Cilindro' || CYLINDER_ORDER_TYPES.includes(orderType);
 
+export const CYLINDER_DIMENSIONS = [
+  { key: 'cylinderInternalDiameter', label: 'Diâmetro interno', placeholder: 'Ex.: 80' },
+  { key: 'cylinderExternalDiameter', label: 'Diâmetro externo', placeholder: 'Ex.: 95' },
+  { key: 'cylinderLength', label: 'Comprimento', placeholder: 'Ex.: 500' },
+  { key: 'cylinderStroke', label: 'Curso', placeholder: 'Ex.: 300' },
+  { key: 'cylinderRodDiameter', label: 'Diâmetro da haste', placeholder: 'Ex.: 50' },
+];
+
 const LEGACY_CYLINDER_COMPONENTS = {
   'Cabeçote dianteiro': 'Cabeçote',
   'Cabeçote traseiro': 'Cabeçote',
@@ -50,9 +58,9 @@ const LEGACY_CYLINDER_COMPONENTS = {
   Outro: null,
 };
 
-export const normalizeCylinderComponent = (component) => LEGACY_CYLINDER_COMPONENTS[component] || component;
+const normalizeCylinderComponent = (component) => LEGACY_CYLINDER_COMPONENTS[component] || component;
 
-export const normalizeCylinderComponents = (components = []) => [
+const normalizeCylinderComponents = (components = []) => [
   ...new Set(components.map(normalizeCylinderComponent).filter((component) => CYLINDER_HEALTH_COMPONENTS.includes(component))),
 ];
 
@@ -62,7 +70,6 @@ export const createEmptyDisassemblyChecklist = (components = []) =>
     status: '',
     diagnosis: '',
     solution: '',
-    firstAssessedAt: null,
     confirmedAt: null,
     confirmedBy: null,
     budgetItem: '',
@@ -74,12 +81,61 @@ export const createEmptyDisassemblyChecklist = (components = []) =>
     budgetItems: [],
   }));
 
-export const normalizeDisassemblyChecklist = (checklist = []) =>
-  checklist.map((item) => ({
-    ...item,
-    diagnosis: item.diagnosis ?? item.notes ?? '',
-    solution: item.solution ?? '',
-  }));
+export const selectCylinderComponents = (selected, checklist) => {
+  const cylinderOptionalItems = normalizeCylinderComponents(selected);
+  return {
+    cylinderOptionalItems,
+    disassemblyChecklist: cylinderOptionalItems.map((component) => {
+      const existing = checklist.find((item) => normalizeCylinderComponent(item.component) === component);
+      return existing ? { ...existing, component } : createEmptyDisassemblyChecklist([component])[0];
+    }),
+  };
+};
+
+/** Everything the disassembly step can change, to tell whether someone else corrected it meanwhile. */
+export const getDisassemblySnapshot = (entry) => {
+  const checklist = entry.disassemblyChecklist || [];
+  return JSON.stringify([
+    entry.disassemblyOperator || '',
+    CYLINDER_DIMENSIONS.map(({ key }) => String(entry[key] || '')),
+    checklist.map((item, index) => [
+      item.component,
+      item.status || '',
+      item.diagnosis || '',
+      item.solution || '',
+      item.confirmedAt || '',
+      (entry.photos?.[`disassemblyChecklist-${index}`] || []).map((photo) => photo.id),
+    ]),
+  ]);
+};
+
+export const hasBudget = (item) => Boolean(item.budgetItem || (item.budgetItems || []).some((line) => line.budgetItem));
+
+/**
+ * Changes the components of a started disassembly. Photos are stored by checklist position, so they move with
+ * their component; one removed and selected again before saving gets back what `saved` has for it.
+ */
+export const changeStartedComponents = (form, selected, saved) => {
+  const checklistWithPhotos = (entry) =>
+    (entry?.disassemblyChecklist || []).map((item, index) => ({ item, photos: entry.photos?.[`disassemblyChecklist-${index}`] || [] }));
+  const current = checklistWithPhotos(form);
+  const kept = current.filter(({ item }) => selected.includes(item.component));
+  const added = selected
+    .filter((component) => !kept.some(({ item }) => item.component === component))
+    .map(
+      (component) =>
+        checklistWithPhotos(saved).find(({ item }) => item.component === component) || {
+          item: createEmptyDisassemblyChecklist([component])[0],
+          photos: [],
+        },
+    );
+  const next = [...kept, ...added];
+  const photos = { ...form.photos };
+  current.forEach((_, index) => (photos[`disassemblyChecklist-${index}`] = []));
+  next.forEach((entry, index) => (photos[`disassemblyChecklist-${index}`] = entry.photos));
+  const disassemblyChecklist = next.map(({ item }) => item);
+  return { cylinderOptionalItems: disassemblyChecklist.map((item) => item.component), disassemblyChecklist, photos };
+};
 
 export const updateDisassemblyStatus = (item, status) => ({
   ...item,
@@ -87,17 +143,8 @@ export const updateDisassemblyStatus = (item, status) => ({
   ...(status === 'Conforme' ? { diagnosis: '', solution: '' } : {}),
 });
 
-export const formatDisassemblySolution = (item) =>
-  item.component === 'Vedação'
-    ? String(item.solution || '')
-        .split('\n')
-        .map((line) => line.replace(/^\s*(?:•|[-*])\s*/, '').trim())
-        .filter(Boolean)
-        .join('; ')
-    : item.solution || '';
-
 export const getDisassemblySolutionLines = (item) => {
-  if (item.component !== 'Vedação') return [formatDisassemblySolution(item) || '—'];
+  if (item.component !== 'Vedação') return [item.solution || '—'];
 
   const lines = String(item.solution || '')
     .split(/[\n;]/)
@@ -181,7 +228,6 @@ export const createEmptyServiceEntry = () => ({
   disassemblyOperator: '',
   disassemblyStartedAt: '',
   disassemblyEndedAt: '',
-  disassemblyComplete: false,
   disassemblyControlled: false,
   repairMechanic: '',
   repairMechanicAssignedAt: '',
