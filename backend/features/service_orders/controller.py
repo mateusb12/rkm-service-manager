@@ -188,7 +188,7 @@ def create_order():
         return jsonify({"error": "save_order_before_disassembly"}), 409
     if role == "pcp":
         for field in ("disassemblyAction", "disassemblyIndex", "disassemblyStartedAt", "disassemblyEndedAt",
-                      "disassemblyComplete", "disassemblyTimingVersion", "disassemblyChecklist"):
+                      "disassemblyComplete", "disassemblyChecklist"):
             payload.pop(field, None)
     database = session()
     client = find_client(database, client_id)
@@ -205,7 +205,6 @@ def create_order():
         return jsonify({"error": "invoice_file_not_found"}), 400
     now = datetime.now(timezone.utc)
     if is_cylinder(payload) and payload["stage"] in {"recebimento", "identificacao", "desmontagem"}:
-        payload.pop("disassemblyTimingVersion", None)
         payload["disassemblyStartedAt"] = ""
         payload["disassemblyEndedAt"] = ""
         payload["disassemblyComplete"] = False

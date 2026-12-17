@@ -158,7 +158,7 @@ export const ServiceOrderView = ({ user }) => {
   const set = (key, value) => {
     if (key === 'orderNumber') orderNumberEditedRef.current = true;
     setForm((prev) => {
-      if (prev.disassemblyTimingVersion && (key === 'cylinderOptionalItems' || key === 'cylinderOptionalItemsOther')) return prev;
+      if (prev.disassemblyStartedAt && (key === 'cylinderOptionalItems' || key === 'cylinderOptionalItemsOther')) return prev;
       if (key !== 'cylinderOptionalItems') return { ...prev, [key]: value };
 
       const selectedComponents = normalizeCylinderComponents(Array.isArray(value) ? value : []);
@@ -512,9 +512,7 @@ export const ServiceOrderView = ({ user }) => {
         const emptyEntry = createEmptyServiceEntry();
 
         const previousChecklist = normalizeDisassemblyChecklist(Array.isArray(detail.disassemblyChecklist) ? detail.disassemblyChecklist : []);
-        const legacyAdvanced = !detail.disassemblyTimingVersion && ['orcamento', 'reparo', 'entrega'].includes(detail.stage);
-        const legacyWithAssessments = !detail.disassemblyTimingVersion && previousChecklist.some((item) => item.status);
-        const preserveChecklist = legacyAdvanced || legacyWithAssessments || detail.disassemblyTimingVersion;
+        const preserveChecklist = Boolean(detail.disassemblyStartedAt);
         const selectedComponents = preserveChecklist
           ? (detail.cylinderOptionalItems || []).length
             ? detail.cylinderOptionalItems

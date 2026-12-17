@@ -130,7 +130,6 @@ def _build_warranty_payload(
             "disassemblyComplete": False,
             "disassemblyControlled": False,
             "disassemblyOperator": "",
-            "disassemblyTimingVersion": 0,
             "disassemblyNotes": "",
             "partsDisposition": "",
             "partsSeparated": False,

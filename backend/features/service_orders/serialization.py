@@ -81,7 +81,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
     ServiceOrderSection.DESMONTAGEM: lambda payload: _section(
         payload,
         (
-            "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt", "disassemblyComplete", "disassemblyTimingVersion",
+            "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt", "disassemblyComplete",
             "disassemblyControlled", "partsSeparated", "oilCollected", "disassemblyNotes",
             "partsDisposition", "disassemblyChecklist", "cylinderInternalDiameter", "cylinderExternalDiameter",
             "cylinderLength", "cylinderStroke", "cylinderRodDiameter", "cylinderOptionalItems", "cylinderOptionalItemsOther",

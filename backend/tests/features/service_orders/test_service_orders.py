@@ -698,7 +698,6 @@ def test_disassembly_start_requires_dimensions_and_is_server_owned(service_order
     started = _put_order(client, headers, _prepared(order), disassemblyAction="start")
     assert started.status_code == 200
     assert started.json["disassemblyStartedAt"].endswith("+00:00")
-    assert started.json["disassemblyTimingVersion"] == 1
     duplicate = _put_order(client, headers, started.json, disassemblyAction="start")
     assert duplicate.status_code == 409
     assert duplicate.json["error"] == "disassembly_already_started"

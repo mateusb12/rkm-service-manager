@@ -47,13 +47,6 @@ export const getCylinderDisassemblyStartReadiness = (form, checklist) => {
 };
 
 export const getMissingServiceEntryFields = (form, stageId) => {
-  if (
-    stageId === 'desmontagem' &&
-    isCylinderOrderType(form.orderType) &&
-    !form.disassemblyTimingVersion &&
-    ['orcamento', 'reparo', 'entrega'].includes(form.stage)
-  )
-    return [];
   const cylinderDisassembly = stageId === 'desmontagem' && isCylinderOrderType(form.orderType);
   const missing = cylinderDisassembly
     ? []
@@ -101,8 +94,8 @@ export const getMissingServiceEntryFields = (form, stageId) => {
     const selectedComponents = Array.isArray(form.cylinderOptionalItems) ? form.cylinderOptionalItems : [];
     const setup = getCylinderDisassemblySetupBlockers(form);
     missing.push(...setup.operator);
-    if (!form.disassemblyTimingVersion) missing.push('início da desmontagem');
-    if (form.disassemblyTimingVersion && !form.disassemblyComplete) missing.push('conclusão do checklist');
+    if (!form.disassemblyStartedAt) missing.push('início da desmontagem');
+    if (form.disassemblyStartedAt && !form.disassemblyComplete) missing.push('conclusão do checklist');
     missing.push(...setup.components);
     selectedComponents.forEach((component) => {
       const item = checklist.find((checklistItem) => checklistItem.component === component) || { component, status: '', diagnosis: '', solution: '' };

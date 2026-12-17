@@ -69,7 +69,7 @@ test('dimensions, components and start are required before advancing', () => {
 
 test('only confirmed selected components complete the checklist', () => {
   const form = prepared();
-  form.disassemblyTimingVersion = 1;
+  form.disassemblyStartedAt = '2026-01-01T12:00:00+00:00';
   form.disassemblyComplete = true;
   form.disassemblyChecklist[0].status = 'Conforme';
   assert.ok(getMissingServiceEntryFields(form, 'desmontagem').includes('Haste: avaliação'));
@@ -77,8 +77,7 @@ test('only confirmed selected components complete the checklist', () => {
   assert.equal(getMissingServiceEntryFields(form, 'desmontagem').length, 0);
 });
 
-test('legacy advanced orders and non-cylinder orders need no new checklist', () => {
-  assert.equal(getMissingServiceEntryFields({ ...prepared(), stage: 'orcamento', disassemblyOperator: '' }, 'desmontagem').length, 0);
+test('non-cylinder orders need no disassembly checklist', () => {
   assert.equal(getMissingServiceEntryFields({ ...prepared(), orderType: 'Acumulador' }, 'desmontagem').length, 0);
 });
 

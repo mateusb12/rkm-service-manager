@@ -46,8 +46,8 @@ const ServiceEntryChoiceCard = ({ label, icon, selected, role, onClick, locked =
 export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false }) => {
   const stageLocked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
   const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, stageLocked, canUnlock);
-  // Backend rejects category/component changes once disassembly timing started (disassembly_preparation_locked).
-  const choicesLocked = locked || Boolean(form.disassemblyTimingVersion);
+  // Backend rejects category/component changes once disassembly has started (disassembly_preparation_locked).
+  const choicesLocked = locked || Boolean(form.disassemblyStartedAt);
 
   return (
     <>

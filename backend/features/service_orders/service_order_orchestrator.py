@@ -33,7 +33,7 @@ PCP_RECEIVING_FIELDS = {
 MECHANIC_DISASSEMBLY_FIELDS = {
     "orderNumber", "stage", "status", "updatedAt", "disassemblyAction", "disassemblyIndex",
     "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt", "disassemblyComplete",
-    "disassemblyTimingVersion", "disassemblyControlled", "partsSeparated", "oilCollected",
+    "disassemblyControlled", "partsSeparated", "oilCollected",
     "disassemblyNotes", "partsDisposition", "disassemblyChecklist", "cylinderOptionalItems",
     "cylinderOptionalItemsOther", "cylinderInternalDiameter", "cylinderExternalDiameter",
     "cylinderLength", "cylinderStroke", "cylinderRodDiameter",
@@ -56,7 +56,7 @@ COMMERCIAL_BUDGET_LINE_FIELDS = {
 }
 
 SERVER_TIMED_WORK = (
-    "disassemblyTimingVersion",
+    "disassemblyStartedAt",
     "repairMechanicAssignedAt",
     "repairTimingVersion",
     "approvalDecisionAt",
@@ -88,7 +88,7 @@ def _merge_mechanic_payload(existing: dict, incoming: dict, current_stage: Servi
 def _merge_pcp_receiving_payload(existing: dict, incoming: dict) -> dict:
     merged = dict(existing or {})
     for field in PCP_RECEIVING_FIELDS:
-        if existing.get("disassemblyTimingVersion") and field in {"cylinderOptionalItems", "cylinderOptionalItemsOther"}:
+        if existing.get("disassemblyStartedAt") and field in {"cylinderOptionalItems", "cylinderOptionalItemsOther"}:
             continue
         if field in incoming:
             merged[field] = incoming[field]
@@ -164,7 +164,7 @@ def update_service_order(existing: dict, incoming: dict, user, current_status: s
         return ServiceOrderUpdateResult("service_order_update_restricted", current_stage, incoming)
     if role == "pcp" and incoming.get("disassemblyAction"):
         return ServiceOrderUpdateResult("service_order_update_restricted", current_stage, incoming)
-    if existing.get("disassemblyTimingVersion") and incoming.get("orderType") != existing.get("orderType"):
+    if existing.get("disassemblyStartedAt") and incoming.get("orderType") != existing.get("orderType"):
         return ServiceOrderUpdateResult("disassembly_preparation_locked", current_stage, incoming)
 
     if pcp_receiving_only:

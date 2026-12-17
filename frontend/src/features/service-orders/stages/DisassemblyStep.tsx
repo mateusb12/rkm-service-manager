@@ -35,9 +35,8 @@ export const ServiceOrderDisassemblyStep = ({
   canUnlock = false,
 }) => {
   const [unlockedAssessments, setUnlockedAssessments] = useState({});
-  const started = Boolean(form.disassemblyTimingVersion);
-  const legacyAdvanced = !started && ['orcamento', 'reparo', 'entrega'].includes(form.stage);
-  const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started || legacyAdvanced, canUnlock);
+  const started = Boolean(form.disassemblyStartedAt);
+  const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started, canUnlock);
   const checklist = Array.isArray(form.disassemblyChecklist)
     ? form.disassemblyChecklist
     : createEmptyDisassemblyChecklist(form.cylinderOptionalItems);
@@ -145,25 +144,16 @@ export const ServiceOrderDisassemblyStep = ({
             </Field>
           </div>
           <div className="md:col-span-3 flex flex-wrap items-center gap-3">
-            {!started && !legacyAdvanced && (
+            {!started && (
               <ReadinessButton readiness={startReadiness} busy={saving} className="btn btn-primary" onClick={onStart}>
                 {saving ? 'Salvando...' : 'Começar desmontagem'}
               </ReadinessButton>
             )}
             {started && <span className="text-sm text-slate-300">Início: {formatOperationalDateTimeBR(form.disassemblyStartedAt)}</span>}
-            {legacyAdvanced && (
-              <div className="flex items-center gap-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-amber-100" role="status">
-                <Lock size={18} className="shrink-0 text-amber-300" aria-hidden="true" />
-                <p className="min-w-0 text-sm text-amber-100/80">
-                  <strong className="font-semibold text-amber-100">Início da desmontagem:</strong>{' '}
-                  {formatOperationalDateTimeBR(form.disassemblyStartedAt)}
-                </p>
-              </div>
-            )}
             {form.disassemblyComplete && (
               <span className="text-sm text-emerald-300">Concluída: {formatOperationalDateTimeBR(form.disassemblyEndedAt)}</span>
             )}
-            {!started && !legacyAdvanced && <span className="text-xs text-slate-500">O checklist será liberado após salvar o início.</span>}
+            {!started && <span className="text-xs text-slate-500">O checklist será liberado após salvar o início.</span>}
           </div>
           <div className="md:col-span-3 space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -184,7 +174,7 @@ export const ServiceOrderDisassemblyStep = ({
                     key={item.component}
                     className={`service-entry-checklist-card relative flex flex-col rounded-lg border border-rkmborder bg-rkmcard2/40 ${item.confirmedAt ? 'min-h-0 p-3' : 'p-4'}`}
                   >
-                    {(Boolean(item.confirmedAt) || !started || legacyAdvanced) &&
+                    {(Boolean(item.confirmedAt) || !started) &&
                       (canUnlock && item.confirmedAt ? (
                         <button
                           type="button"
@@ -217,7 +207,7 @@ export const ServiceOrderDisassemblyStep = ({
                           key={status}
                           type="button"
                           aria-pressed={item.status === status}
-                          disabled={(Boolean(item.confirmedAt) && !unlockedAssessments[index]) || !started || legacyAdvanced || saving || photoBusy}
+                          disabled={(Boolean(item.confirmedAt) && !unlockedAssessments[index]) || !started || saving || photoBusy}
                           onClick={() => onAssess(index, status)}
                           className={`rounded-md border px-3 py-2 text-xs font-semibold transition ${
                             item.status === status
@@ -231,9 +221,6 @@ export const ServiceOrderDisassemblyStep = ({
                         </button>
                       ))}
                     </div>
-                    {!item.confirmedAt && legacyAdvanced && (
-                      <small className="mt-2 text-slate-500">Avaliação histórica, sem registro de horário</small>
-                    )}
                     {!item.confirmedAt && started && item.status && !item.firstAssessedAt && (
                       <small className="mt-2 text-amber-300">Avaliação antiga: selecione o resultado para registrar.</small>
                     )}
@@ -241,7 +228,7 @@ export const ServiceOrderDisassemblyStep = ({
                 );
               })}
             </div>
-            {(started || legacyAdvanced) && checklist.some((item) => item.status === 'Não conforme') && (
+            {started && checklist.some((item) => item.status === 'Não conforme') && (
               <div className="service-entry-checklist-details space-y-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-200">Detalhamento das não conformidades</h3>
@@ -273,7 +260,7 @@ export const ServiceOrderDisassemblyStep = ({
                                 label="Evidência fotográfica"
                                 files={form.photos[photoCategory] || []}
                                 category={`desmontagem (${item.component.toLowerCase()})`}
-                                readOnly={Boolean(legacyAdvanced || saving || photoBusy)}
+                                readOnly={Boolean(saving || photoBusy)}
                                 onFiles={(files) => addChecklistPhotos(photoCategory, item.component, files)}
                                 onRemove={(file) => removeChecklistPhoto(photoCategory, file)}
                                 onSelectExisting={(file) => set('photos', { ...form.photos, [photoCategory]: [file] })}
@@ -289,25 +276,23 @@ export const ServiceOrderDisassemblyStep = ({
                                     {label} <span aria-hidden="true">*</span>
                                   </label>
                                   {item.component === 'Vedação' && key === 'solution' ? (
-                                    <LockableField locked={Boolean(legacyAdvanced)}>
+                                    <LockableField>
                                       <BulletTextArea
                                         rows={3}
                                         className="service-entry-checklist-notes-input w-full resize-y"
                                         value={item[key] || ''}
-                                        readOnly={Boolean(legacyAdvanced)}
                                         disabled={saving || photoBusy}
                                         onChange={(value) => updateItem(index, key, value)}
                                         placeholder="Descreva cada serviço em uma linha..."
                                       />
                                     </LockableField>
                                   ) : (
-                                    <LockableField locked={Boolean(legacyAdvanced)}>
+                                    <LockableField>
                                       <textarea
                                         id={`disassembly-${key}-${index}`}
                                         rows={3}
                                         className="rkm-input zenit-field service-entry-checklist-notes-input w-full resize-y"
                                         value={item[key] || ''}
-                                        readOnly={Boolean(legacyAdvanced)}
                                         disabled={saving || photoBusy}
                                         onChange={(event) => updateItem(index, key, event.target.value)}
                                         placeholder={placeholder}
