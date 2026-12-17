@@ -39,6 +39,7 @@ export const ServiceOrderDisassemblyStep = ({
   const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started, canUnlock);
   const checklist = form.disassemblyChecklist;
   const detailsLocked = (index) => form.stage !== 'desmontagem' && !unlockedAssessments[index];
+  const unlockAssessment = (index) => setUnlockedAssessments((current) => ({ ...current, [index]: true }));
 
   const updateItem = (index, key, value) =>
     set(
@@ -215,7 +216,7 @@ export const ServiceOrderDisassemblyStep = ({
                                     {label} <span aria-hidden="true">*</span>
                                   </label>
                                   {item.component === 'Vedação' && key === 'solution' ? (
-                                    <LockableField locked={detailsLocked(index)}>
+                                    <LockableField locked={detailsLocked(index)} onUnlock={canUnlock ? () => unlockAssessment(index) : null}>
                                       <BulletTextArea
                                         rows={3}
                                         className="service-entry-checklist-notes-input w-full resize-y"
@@ -226,7 +227,7 @@ export const ServiceOrderDisassemblyStep = ({
                                       />
                                     </LockableField>
                                   ) : (
-                                    <LockableField locked={detailsLocked(index)}>
+                                    <LockableField locked={detailsLocked(index)} onUnlock={canUnlock ? () => unlockAssessment(index) : null}>
                                       <textarea
                                         id={`disassembly-${key}-${index}`}
                                         rows={3}
