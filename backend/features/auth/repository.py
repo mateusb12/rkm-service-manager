@@ -5,15 +5,17 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import secrets
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 import jwt
 from argon2.low_level import Type, hash_secret_raw
-from flask import current_app
+from flask import current_app, g, has_request_context, request
 from sqlalchemy import create_engine, delete, event, inspect, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import Engine
@@ -24,6 +26,10 @@ from .model import AuthSession, Base, User, serialize_user
 
 AUTH_ISSUER = "rkm-service-manager"
 AUTH_AUDIENCE = "rkm-api"
+LOGGER = logging.getLogger(__name__)
+SLOW_CONNECTION_HOLD_SECONDS = 5.0
+_ACTIVE_CHECKOUTS_LOCK = threading.Lock()
+_ACTIVE_CHECKOUTS: dict[int, dict[str, Any]] = {}
 
 
 def now() -> int:
@@ -63,6 +69,58 @@ def _configure_sqlite(engine: Engine) -> None:
         cursor.close()
 
 
+def _track_connection_checkout(connection, record, proxy) -> None:
+    """Keep request context on checked-out connections for slow-lease logs."""
+
+    checkout = {"started_at": time.perf_counter()}
+    if has_request_context():
+        checkout["request_id"] = getattr(g, "request_id", "unknown")
+        checkout["route"] = request.path
+    else:
+        checkout["request_id"] = "none"
+        checkout["route"] = "<outside-request>"
+    with _ACTIVE_CHECKOUTS_LOCK:
+        _ACTIVE_CHECKOUTS[id(record)] = checkout
+
+
+def _log_slow_connection_checkin(connection, record) -> None:
+    """Log connections held long enough to contribute to pool exhaustion."""
+
+    with _ACTIVE_CHECKOUTS_LOCK:
+        checkout = _ACTIVE_CHECKOUTS.pop(id(record), None)
+    if checkout is None:
+        return
+
+    duration_seconds = time.perf_counter() - checkout["started_at"]
+    if duration_seconds >= SLOW_CONNECTION_HOLD_SECONDS:
+        LOGGER.warning(
+            "Slow database connection hold route=%s request_id=%s "
+            "duration_ms=%.2f",
+            checkout["route"],
+            checkout["request_id"],
+            duration_seconds * 1000,
+        )
+
+
+def database_pool_diagnostics() -> dict[str, Any]:
+    """Return pool capacity and the request context for current leases."""
+
+    pool = auth_database.engine().pool
+    now = time.perf_counter()
+    with _ACTIVE_CHECKOUTS_LOCK:
+        checkouts = [dict(checkout) for checkout in _ACTIVE_CHECKOUTS.values()]
+    active = [
+        {
+            "route": checkout["route"],
+            "request_id": checkout["request_id"],
+            "duration_ms": round((now - checkout["started_at"]) * 1000, 2),
+        }
+        for checkout in checkouts
+    ]
+    active.sort(key=lambda checkout: checkout["duration_ms"], reverse=True)
+    return {"pool": pool.status(), "active_checkouts": active}
+
+
 class AuthDatabase:
     """Application extension that owns the auth engine and session factory."""
 
@@ -90,6 +148,8 @@ class AuthDatabase:
                 database_engine = create_engine(url, pool_pre_ping=True)
             if url.startswith("sqlite:"):
                 _configure_sqlite(database_engine)
+            event.listen(database_engine, "checkout", _track_connection_checkout)
+            event.listen(database_engine, "checkin", _log_slow_connection_checkin)
             engines[url] = database_engine
         return engines[url]
 

@@ -12,6 +12,7 @@ from typing import Any
 from dotenv import load_dotenv
 from flask import Flask, abort, current_app, g, jsonify, request, send_from_directory
 from flask_cors import CORS
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from werkzeug.exceptions import BadRequest, HTTPException
 from werkzeug.utils import safe_join
 
@@ -58,7 +59,7 @@ def _cors_origins() -> list[str]:
     return [origin.strip() for origin in configured_origins.split(",") if origin.strip()]
 
 
-def _error_payload(message: str, status_code: int) -> tuple[Any, int]:
+def build_error_payload(message: str, status_code: int) -> tuple[Any, int]:
     return (
         jsonify(
             {
@@ -129,7 +130,7 @@ def finish_request(response):
 def handle_http_error(error: HTTPException):
     if error.code == 405 and request.path.startswith(("/auth/", "/admin/", "/clients")):
         return jsonify({"error": "method_not_allowed"}), 405
-    return _error_payload(error.description, error.code or 500)
+    return build_error_payload(error.description, error.code or 500)
 
 
 @app.errorhandler(BadRequest)
@@ -147,10 +148,34 @@ def handle_bad_request(error: BadRequest):
 
 @app.errorhandler(Exception)
 def handle_unexpected_error(error: Exception):
-    LOGGER.exception("Unhandled request error request_id=%s", g.request_id)
+    if isinstance(error, SQLAlchemyTimeoutError):
+        database = current_app.extensions.get("rkm_auth_database")
+        if database:
+            try:
+                from .features.auth.repository import database_pool_diagnostics
+            except ImportError:
+                from features.auth.repository import database_pool_diagnostics
+            pool_diagnostics = database_pool_diagnostics()
+        else:
+            pool_diagnostics = "unavailable"
+        LOGGER.exception(
+            "Database connection pool checkout failed method=%s path=%s "
+            "pool_diagnostics=%s request_id=%s",
+            request.method,
+            request.path,
+            pool_diagnostics,
+            g.request_id,
+        )
+    else:
+        LOGGER.exception(
+            "Unhandled request error method=%s path=%s request_id=%s",
+            request.method,
+            request.path,
+            g.request_id,
+        )
     if current_app.config["APP_ENV"] == "development":
-        return _error_payload(str(error), 500)
-    return _error_payload("Internal server error", 500)
+        return build_error_payload(str(error), 500)
+    return build_error_payload("Internal server error", 500)
 
 
 def serve_frontend(path: str = ""):
