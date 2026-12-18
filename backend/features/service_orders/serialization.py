@@ -179,6 +179,9 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
     if role == "mechanic":
         result["photos"] = payload.get("photos") or {}
 
+    if role == "commercial":
+        result["photos"] = {"arrival": (payload.get("photos") or {}).get("arrival") or []}
+
     # Keep the existing flat response for roles that can inspect the full OS.
     if role == "admin":
         result.update(payload)
