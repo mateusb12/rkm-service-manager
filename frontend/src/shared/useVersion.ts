@@ -6,7 +6,8 @@ type Version = { commit: string; branch: string; date: string; title: string };
 
 const UNKNOWN_VERSION: Version = { commit: 'unknown', branch: 'unknown', date: 'unknown', title: 'unknown' };
 
-export function useVersion() {
+/** Mudanças em refreshKey forçam uma nova consulta, por exemplo ao terminar um deploy. */
+export function useVersion(refreshKey?: string) {
   const [version, setVersion] = useState(UNKNOWN_VERSION);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function useVersion() {
       active = false;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [refreshKey]);
 
   return version;
 }

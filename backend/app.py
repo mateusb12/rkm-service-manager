@@ -24,6 +24,7 @@ except ImportError:
 try:
     from .features.auth import register_auth
     from .features.clients import register_clients
+    from .features.deployment_status import current_deployment
     from .features.devmetrics import register_devmetrics
     from .features.file_storage import register_file_storage
     from .features.price_catalog import register_price_catalog
@@ -32,6 +33,7 @@ try:
 except ImportError:
     from features.auth import register_auth
     from features.clients import register_clients
+    from features.deployment_status import current_deployment
     from features.devmetrics import register_devmetrics
     from features.file_storage import register_file_storage
     from features.price_catalog import register_price_catalog
@@ -216,6 +218,13 @@ def health():
 @app.get("/health/version")
 def version():
     response = jsonify(current_version())
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/health/deployment")
+def deployment():
+    response = jsonify(current_deployment())
     response.headers["Cache-Control"] = "no-store"
     return response
 

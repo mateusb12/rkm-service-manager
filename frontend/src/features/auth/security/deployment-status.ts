@@ -4,30 +4,13 @@ export type DeploymentStep = {
   state: 'pending' | 'running' | 'completed' | 'failed';
 };
 
-export type DeploymentEvent = {
-  state: 'publishing' | 'completed' | 'failed';
-  commit?: string;
-  publishedAt?: string;
-  steps?: DeploymentStep[];
-};
-
 export type DeploymentStatus = {
   state: 'publishing' | 'completed' | 'failed' | 'unknown';
+  /** Quando presente, branch, date e title descrevem este commit (ou valem 'unknown'). */
   commit?: string;
+  branch?: string;
+  date?: string;
+  title?: string;
   publishedAt?: string;
   steps?: DeploymentStep[];
 };
-
-export function resolveDeploymentStatus(event?: DeploymentEvent | null): DeploymentStatus {
-  if (!event) return { state: 'unknown' };
-
-  return {
-    state: event.state,
-    commit: event.commit,
-    publishedAt: event.publishedAt,
-    steps: event.steps,
-  };
-}
-
-// Mock de UX até o backend disponibilizar eventos reais de publicação.
-export const MOCK_DEPLOYMENT_EVENT: DeploymentEvent = { state: 'publishing' };

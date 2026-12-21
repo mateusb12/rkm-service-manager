@@ -8,17 +8,20 @@ import type { DeploymentStatus } from './deployment-status';
 type Props = {
   status: DeploymentStatus;
   availableCommit: string;
-  branch: string;
-  commitDate: string;
-  commitTitle: string;
+  availableBranch: string;
+  availableDate: string;
+  availableTitle: string;
   darkMode: boolean;
 };
 
-export function DeploymentStatusCard({ status, availableCommit, branch, commitDate, commitTitle, darkMode }: Props) {
+export function DeploymentStatusCard({ status, availableCommit, availableBranch, availableDate, availableTitle, darkMode }: Props) {
   const compact = status.state === 'completed';
-  const commit = status.commit || availableCommit;
+  // O commit do deploy pode diferir do que o backend está rodando; os detalhes acompanham o commit exibido.
+  const { commit, branch, date, title } = status.commit
+    ? status
+    : { commit: availableCommit, branch: availableBranch, date: availableDate, title: availableTitle };
+  const hasDate = date && date !== 'unknown';
   const hasCommit = commit && commit !== 'unknown';
-  const showsAvailableCommit = !status.commit || status.commit === availableCommit;
   const stateClass = `zenit-deployment-${status.state}`;
 
   return (
@@ -70,11 +73,9 @@ export function DeploymentStatusCard({ status, availableCommit, branch, commitDa
                   <Tooltip
                     content={[
                       `Commit: ${commit}`,
-                      branch !== 'unknown' ? `Branch: ${branch}` : '',
-                      showsAvailableCommit && commitDate !== 'unknown'
-                        ? `Data do commit: ${formatCommitDate(commitDate)} (não é a data da publicação)`
-                        : '',
-                      showsAvailableCommit && commitTitle !== 'unknown' ? commitTitle : '',
+                      branch && branch !== 'unknown' ? `Branch: ${branch}` : '',
+                      hasDate ? `Data do commit: ${formatCommitDate(date)}` : '',
+                      title && title !== 'unknown' ? title : '',
                     ]
                       .filter(Boolean)
                       .join('\n')}
@@ -83,9 +84,7 @@ export function DeploymentStatusCard({ status, availableCommit, branch, commitDa
                   >
                     <code>{commit.slice(0, 7)}</code>
                   </Tooltip>
-                  {showsAvailableCommit && commitDate !== 'unknown' && (
-                    <span className="zenit-deployment-age">· {formatRelativeTimeBR(commitDate)}</span>
-                  )}
+                  {hasDate && <span className="zenit-deployment-age">· {formatRelativeTimeBR(date)}</span>}
                 </span>
               </>
             )}

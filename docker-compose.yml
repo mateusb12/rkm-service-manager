@@ -20,6 +20,8 @@ services:
       SESSION_ABSOLUTE_TTL: 168h
       COOKIE_SECURE: "${COOKIE_SECURE:-true}"
       WAKATIME_ACCESS_TOKEN: ${WAKATIME_ACCESS_TOKEN:-}
+      RKM_COOLIFY_API_URL: ${RKM_COOLIFY_API_URL:-}
+      RKM_COOLIFY_API_TOKEN: ${RKM_COOLIFY_API_TOKEN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health')"]
       interval: 30s

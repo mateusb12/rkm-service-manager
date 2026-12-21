@@ -12,8 +12,8 @@ import { useDeploymentStatus } from './useDeploymentStatus';
 
 export function LoginPage() {
   const { user, backendOnline, login, devCredentials } = useAuth();
-  const version = useVersion();
   const deploymentStatus = useDeploymentStatus();
+  const version = useVersion(deploymentStatus?.state);
   const isProduction = import.meta.env.PROD;
   const loginProfiles = isProduction ? [] : devCredentials;
   const navigate = useNavigate();
@@ -161,14 +161,16 @@ export function LoginPage() {
             >
               {submitting ? 'Entrando...' : 'Entrar'}
             </button>
-            <DeploymentStatusCard
-              status={deploymentStatus}
-              availableCommit={version.commit}
-              branch={version.branch}
-              commitDate={version.date}
-              commitTitle={version.title}
-              darkMode={darkMode}
-            />
+            {deploymentStatus && (
+              <DeploymentStatusCard
+                status={deploymentStatus}
+                availableCommit={version.commit}
+                availableBranch={version.branch}
+                availableDate={version.date}
+                availableTitle={version.title}
+                darkMode={darkMode}
+              />
+            )}
           </form>
         </div>
         {loginProfiles.length > 0 && (

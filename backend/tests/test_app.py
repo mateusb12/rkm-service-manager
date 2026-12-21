@@ -1,4 +1,5 @@
 from app import app
+from features.deployment_status import _deployment_status, _fetch_branch
 
 
 app.config.update(TESTING=True)
@@ -70,3 +71,67 @@ def test_version_reads_local_git(monkeypatch, tmp_path):
         "date": "1970-01-01T00:00:00+00:00",
         "title": "feat: local",
     }
+
+
+def test_deployment_status_comes_from_coolify(monkeypatch, subtests):
+    monkeypatch.setenv("RKM_COOLIFY_API_URL", "https://coolify.example.com/")
+    monkeypatch.setenv("RKM_COOLIFY_API_TOKEN", "token")
+    monkeypatch.setenv("COOLIFY_RESOURCE_UUID", "app-uuid")
+    monkeypatch.setattr(
+        "version._github_metadata",
+        lambda commit, window: ("2026-12-21T18:59:00Z", "feat: exemplo"),
+    )
+
+    def status(*deployments):
+        _deployment_status.cache_clear()
+        _fetch_branch.cache_clear()
+        monkeypatch.setattr(
+            "features.deployment_status._fetch",
+            lambda base_url, token, path: {
+                "deployments": list(deployments),
+                "git_branch": "versions/v1",
+            },
+        )
+        return client().get("/health/deployment").json
+
+    finished = {
+        "status": "finished",
+        "commit": "a" * 40,
+        "created_at": "2026-12-21T19:00:00Z",
+        "finished_at": "2026-12-21T19:01:00Z",
+    }
+    completed = {
+        "state": "completed",
+        "commit": "aaaaaaa",
+        "branch": "versions/v1",
+        "date": "2026-12-21T18:59:00Z",
+        "title": "feat: exemplo",
+        "publishedAt": "2026-12-21T19:01:00Z",
+    }
+
+    with subtests.test(msg="deploy em andamento prevalece sobre o anterior"):
+        running = {"status": "in_progress", "commit": "HEAD", "created_at": "2026-12-21T20:00:00Z"}
+        assert status(running, finished) == {
+            "state": "publishing",
+            "publishedAt": "2026-12-21T20:00:00Z",
+        }
+
+    with subtests.test(msg="cancelados e previews de PR são ignorados"):
+        assert (
+            status(
+                {"status": "cancelled-by-user"},
+                {"status": "failed", "pull_request_id": 7},
+                finished,
+            )
+            == completed
+        )
+
+    with subtests.test(msg="falha do deploy é informada"):
+        assert status({"status": "failed"}, finished) == {"state": "failed"}
+
+    with subtests.test(msg="resposta inválida do Coolify vira estado desconhecido"):
+        assert status({}) == {"state": "unknown"}
+
+    with subtests.test(msg="sem configuração o estado é desconhecido"):
+        monkeypatch.delenv("RKM_COOLIFY_API_TOKEN")
+        assert status(finished) == {"state": "unknown"}
