@@ -2,17 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
-import { Tooltip } from '../../../Tooltip';
 import { useVersion } from '../../../shared/useVersion';
-import { formatCommitDate, formatRelativeTimeBR } from '../../../shared/utils/date';
 
 import { LOGIN_THEME_STORAGE_KEY } from './constants';
 
 import { useAuth } from './AuthProvider';
+import { DeploymentStatusCard } from './DeploymentStatusCard';
+import { useDeploymentStatus } from './useDeploymentStatus';
 
 export function LoginPage() {
   const { user, backendOnline, login, devCredentials } = useAuth();
   const version = useVersion();
+  const deploymentStatus = useDeploymentStatus();
   const isProduction = import.meta.env.PROD;
   const loginProfiles = isProduction ? [] : devCredentials;
   const navigate = useNavigate();
@@ -21,7 +22,6 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [deployRunning, setDeployRunning] = useState(true);
   const [darkMode, setDarkMode] = useState(() => {
     try {
       return localStorage.getItem(LOGIN_THEME_STORAGE_KEY) === 'dark';
@@ -33,11 +33,6 @@ export function LoginPage() {
   useEffect(() => {
     if (user) navigate('/', { replace: true });
   }, [navigate, user]);
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setDeployRunning(false), 10000);
-    return () => window.clearTimeout(timeout);
-  }, []);
 
   if (user) {
     return null;
@@ -89,11 +84,10 @@ export function LoginPage() {
         <div className="flex-1 w-full flex items-center justify-center py-8">
           <form onSubmit={submit} className="w-full max-w-md zenit-surface zenit-login-card">
             <div className="zenit-card-status">
-              <span className="zenit-status">
+              <span className="zenit-status" aria-label={backendOnline ? 'Sistema online' : 'Sistema offline'}>
                 <i className={backendOnline ? 'online' : 'offline'} />
                 {backendOnline ? 'Sistema online' : 'Sistema offline'}
               </span>
-              <code>:8787</code>
             </div>
             <div className="mb-8">
               <div className="zenit-kicker">RKM SERVICE MANAGER</div>
@@ -167,29 +161,14 @@ export function LoginPage() {
             >
               {submitting ? 'Entrando...' : 'Entrar'}
             </button>
-            <div className="zenit-build-info">
-              <Tooltip
-                content={`${version.commit}\n${formatCommitDate(version.date)}\n${version.title}`}
-                contentClassName={darkMode ? 'zenit-login-tooltip-dark' : 'zenit-login-tooltip-light'}
-              >
-                <span>
-                  Commit do deploy: <code>{version.commit}</code>
-                </span>
-              </Tooltip>
-              <div className="zenit-build-age" role="status" aria-live="polite">
-                {deployRunning ? (
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <svg aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-blue-500" viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-                      <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                    </svg>
-                    Deploy em andamento
-                  </span>
-                ) : (
-                  <>Deploy concluído · {formatRelativeTimeBR(version.date)}</>
-                )}
-              </div>
-            </div>
+            <DeploymentStatusCard
+              status={deploymentStatus}
+              availableCommit={version.commit}
+              branch={version.branch}
+              commitDate={version.date}
+              commitTitle={version.title}
+              darkMode={darkMode}
+            />
           </form>
         </div>
         {loginProfiles.length > 0 && (

@@ -898,7 +898,8 @@ label.rkm-check input {
   display: flex;
   flex-direction: column;
   padding: clamp(20px, 3.4vh, 42px) clamp(18px, 4vw, 72px) clamp(20px, 3.4vh, 38px);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: radial-gradient(circle at 50% 40%, rgba(22, 130, 255, 0.09), transparent 34%), #f7f9fc;
 }
 .zenit-login-main::before {
@@ -986,16 +987,7 @@ label.rkm-check input {
 .zenit-card-status {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 26px;
-  padding: 10px 12px;
-  border: 1px solid #b8c9df;
-  border-radius: 8px;
-  background: #f1f6fc;
-}
-.zenit-card-status code {
-  color: #7890ad;
+  margin-bottom: 22px;
   font-size: var(--font-xs);
 }
 .zenit-login-card .rkm-input {
@@ -1024,23 +1016,167 @@ label.rkm-check input {
 .zenit-submit:hover {
   background: #005edb;
 }
-.zenit-build-info {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid #b8c9df;
-  color: #7b8da8;
-  font-size: var(--font-xs);
-  text-align: center;
+.zenit-deployment-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  max-height: 260px;
+  margin-top: 20px;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid;
+  border-radius: 12px;
+  transition:
+    max-height 420ms ease,
+    padding 420ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
 }
-.zenit-build-info code {
-  color: #1682ff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+.zenit-deployment-publishing {
+  border-color: #8bbcff;
+  background: linear-gradient(135deg, #edf6ff, #f6faff 75%);
+  color: #123b71;
+}
+.zenit-deployment-completed {
+  border-color: #8bbcff;
+  background: linear-gradient(135deg, #edf6ff, #f6faff 75%);
+  color: #123b71;
+}
+.zenit-deployment-failed {
+  border-color: #f0a2a9;
+  background: linear-gradient(135deg, #fff1f2, #fff8f8 75%);
+  color: #7f1d1d;
+}
+.zenit-deployment-unknown {
+  border-color: #cbd8e8;
+  background: #f4f7fb;
+  color: #334155;
+}
+.zenit-deployment-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+}
+.zenit-deployment-publishing .zenit-deployment-icon {
+  background: #d6eaff;
+  color: #0875ed;
+}
+.zenit-deployment-failed .zenit-deployment-icon {
+  background: #ffe0e3;
+  color: #c02f3f;
+}
+.zenit-deployment-unknown .zenit-deployment-icon {
+  background: #e5ebf3;
+  color: #64748b;
+}
+.zenit-deployment-publish-icon {
+  animation: zenit-deployment-spin 1s linear infinite;
+}
+.zenit-deployment-content {
+  min-width: 0;
+  flex: 1;
+}
+.zenit-deployment-heading {
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.zenit-deployment-description {
+  margin-top: 4px;
+  font-size: var(--font-xs);
+  line-height: 1.45;
+  opacity: 0.82;
+}
+.zenit-deployment-steps {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: var(--font-xs);
+}
+.zenit-deployment-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.68;
+}
+.zenit-deployment-step > span {
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.zenit-deployment-step.is-running {
   font-weight: 700;
+  opacity: 1;
 }
-.zenit-build-age {
-  margin-top: 3px;
-  font-size: var(--font-xs);
-  opacity: 0.8;
+.zenit-deployment-step.is-running > span {
+  border-color: #0875ed;
+  background: #0875ed;
+  box-shadow: 0 0 0 3px rgba(8, 117, 237, 0.14);
+}
+.zenit-deployment-step.is-completed > span {
+  border-color: #168044;
+  background: #168044;
+}
+.zenit-deployment-step.is-failed {
+  color: #a91e30;
+  font-weight: 700;
+  opacity: 1;
+}
+.zenit-deployment-meta {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-top: 11px;
+  color: #617590;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.zenit-deployment-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.zenit-deployment-age {
+  font-variant-numeric: tabular-nums;
+}
+.zenit-deployment-meta code {
+  color: #126cce;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: inherit;
+  font-weight: 750;
+}
+.zenit-deployment-card.is-compact {
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-right: auto;
+  margin-left: auto;
+  max-height: 58px;
+  padding: 8px 12px;
+  border-color: #b8c9df;
+  background: #f1f6fc;
+  color: #061744;
+}
+.zenit-deployment-card.is-compact .zenit-deployment-content {
+  flex: 0 1 auto;
+}
+.zenit-deployment-card.is-compact .zenit-deployment-description,
+.zenit-deployment-card.is-compact .zenit-deployment-steps {
+  display: none;
+}
+.zenit-deployment-card.is-compact .zenit-deployment-meta {
+  margin-top: 0;
+}
+@keyframes zenit-deployment-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .rkm-tooltip {
   display: inline-block;
@@ -1619,10 +1755,6 @@ label.rkm-check input {
   background: #10213a;
   box-shadow: 0 26px 70px rgba(0, 0, 0, 0.28);
 }
-.zenit-dark .zenit-card-status {
-  border-color: #263852;
-  background: #0b192d;
-}
 .zenit-dark .zenit-login-card .text-slate-900 {
   color: #f4f8fd;
 }
@@ -1644,9 +1776,69 @@ label.rkm-check input {
 .zenit-dark .zenit-login-card .rkm-input::placeholder {
   color: #6e819b;
 }
-.zenit-dark .zenit-build-info {
-  border-color: #263852;
-  color: #7890ad;
+.zenit-dark .zenit-deployment-publishing {
+  border-color: #2868ad;
+  background: linear-gradient(135deg, #102d4d, #10233b 75%);
+  color: #e0efff;
+}
+.zenit-dark .zenit-deployment-completed {
+  border-color: #2868ad;
+  background: linear-gradient(135deg, #102d4d, #10233b 75%);
+  color: #e0efff;
+}
+.zenit-dark .zenit-deployment-failed {
+  border-color: #8e3b48;
+  background: linear-gradient(135deg, #3a1e28, #291b26 75%);
+  color: #ffe4e7;
+}
+.zenit-dark .zenit-deployment-unknown {
+  border-color: #304766;
+  background: #0b192d;
+  color: #dbe7f5;
+}
+.zenit-dark .zenit-deployment-publishing .zenit-deployment-icon {
+  background: #174777;
+  color: #72b5ff;
+}
+.zenit-dark .zenit-deployment-failed .zenit-deployment-icon {
+  background: #642c39;
+  color: #ff9aa6;
+}
+.zenit-dark .zenit-deployment-unknown .zenit-deployment-icon {
+  background: #20334c;
+  color: #a7b8ce;
+}
+.zenit-dark .zenit-deployment-meta {
+  color: #a3b5cb;
+}
+.zenit-dark .zenit-deployment-card.is-compact .zenit-deployment-meta {
+  color: #a3b5cb;
+}
+.zenit-dark .zenit-deployment-card.is-compact {
+  border-color: #2a3e59;
+  background: #0d1c31;
+  color: #dbe7f5;
+}
+.zenit-dark .zenit-deployment-meta code {
+  color: #75b7ff;
+}
+.zenit-dark .zenit-deployment-step.is-running > span {
+  border-color: #72b5ff;
+  background: #72b5ff;
+}
+.zenit-dark .zenit-deployment-step.is-completed > span {
+  border-color: #74b5ff;
+  background: #74b5ff;
+}
+.zenit-dark .zenit-deployment-step.is-failed {
+  color: #ff9aa6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zenit-deployment-card,
+  .zenit-deployment-publish-icon {
+    animation: none;
+    transition: none;
+  }
 }
 .zenit-dark .zenit-dev-access h2 {
   color: #f4f8fd;
