@@ -100,13 +100,37 @@ const V1_MILESTONE_DETAILS: Record<string, string[]> = {
     'Escolher o responsável pela desmontagem na etapa de desmontagem.',
     'Permitir que o Admin edite diagnóstico e solução de um componente após a desmontagem.',
   ],
-  '2026-12-25': ['Capturar as medidas técnicas dos componentes.'],
-  '2027-01-01': ['Consolidar diagnóstico e solução por componente.'],
-  '2027-01-08': ['Validar o fluxo completo de cilindros com a oficina.'],
-  '2027-01-15': ['Concluir o fluxo de cilindros.'],
-  '2027-01-22': ['Gerar o PDF interno da ordem de serviço.'],
-  '2027-01-29': ['Gerar o PDF do orçamento para aprovação do cliente.'],
-  '2027-02-08': ['Entregar o laudo em PDF e ampliar a peritagem para outros equipamentos.'],
+  '2026-12-25': [
+    'Registrar as medidas de cada componente do cilindro na desmontagem.',
+    'Mostrar o diagnóstico do mecânico lá na tabela do orçamento.',
+  ],
+  '2027-01-01': [
+    'Registrar o resultado do teste do cilindro antes da entrega.',
+    'Permitir que o Admin reinicie a execução em caso de retrabalho, sem apagar o que já foi registrado.',
+  ],
+  '2027-01-08': [
+    'Testar com a oficina uma OS de cilindro do recebimento até a entrega.',
+    'Corrigir o que a oficina apontar e fechar a parte de cilindros.',
+  ],
+  '2027-01-15': [
+    'Gerar o PDF interno para a equipe acompanhar a OS.',
+    'Mostrar no PDF interno as medidas, o diagnóstico e a solução de cada componente.',
+  ],
+  '2027-01-22': [
+    'Gerar o PDF do orçamento para o cliente aprovar.',
+    'Mostrar ao cliente só os serviços, quantidades e valores, sem os dados internos da oficina.',
+  ],
+  '2027-01-29': ['Gerar o laudo de entrega em PDF.', 'Mostrar no laudo o serviço realizado, as fotos, o resultado do teste e o prazo da garantia.'],
+  '2027-02-08': ['Fazer a peritagem de bombas e motores hidráulicos.', 'Escolher os componentes e as medidas de acordo com o tipo de equipamento.'],
+};
+
+const V1_MILESTONE_AREAS: Record<string, string> = {
+  '2026-12-09': 'PCP · Oficina',
+  '2026-12-25': 'PCP · Oficina',
+  '2027-01-01': 'Oficina · Finalização',
+  '2027-01-15': 'Finalização',
+  '2027-01-22': 'Finalização',
+  '2027-01-29': 'Finalização',
 };
 
 const V1_DELIVERED_MILESTONES = new Set(['2026-12-09', '2026-12-18']);
@@ -527,8 +551,7 @@ export function RoadmapView() {
                   const milestoneTooltipContent = milestoneDetail ? (
                     <div className="space-y-1">
                       <strong className={`block ${milestoneIsDelivered ? 'text-emerald-300' : 'text-slate-300'}`}>
-                        [{dateKey === '2026-12-09' ? 'PCP · Oficina' : 'Oficina'}]{' '}
-                        {milestoneIsDelivered ? 'Entregas realizadas' : 'Entregas previstas'}
+                        [{V1_MILESTONE_AREAS[dateKey] ?? 'Oficina'}] {milestoneIsDelivered ? 'Entregas realizadas' : 'Entregas previstas'}
                       </strong>
                       <ul className="list-disc space-y-0.5 pl-4">
                         {milestoneDetail.map((detail) => (
