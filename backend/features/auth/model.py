@@ -21,7 +21,7 @@ ROLE_CAPABILITIES = {
     "admin": [
         "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
         "ui.workshop_benches", "ui.roadmap", "ui.files", "ui.users", "ui.pcp_clients",
-        "ui.price_catalog", "ui.populator",
+        "ui.price_catalog",
     ],
     "mechanic": [
         "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
@@ -39,7 +39,7 @@ ROLE_CAPABILITIES = {
     "commercial_supervisor": [
         "ui.dashboard", "ui.receiving", "ui.inspection", "ui.execution", "ui.finished",
         "ui.workshop_benches", "ui.roadmap", "ui.files", "ui.users", "ui.pcp_clients",
-        "ui.price_catalog", "ui.populator",
+        "ui.price_catalog",
     ],
 }
 

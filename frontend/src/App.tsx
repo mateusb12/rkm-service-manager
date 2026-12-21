@@ -6,7 +6,6 @@ import { useAuth, can, canAny } from './features/auth';
 import { DashboardView } from './features/dashboard';
 import { FilesView } from './features/files';
 import { ClientsView } from './features/pcp/clients';
-import { PopulatorView } from './features/populator';
 import { PriceCatalogView, type PriceCatalogPage } from './features/commercial/price-catalog';
 import { RoadmapView } from './features/roadmap';
 import { ServiceOrderDeleteView, ServiceOrderView } from './features/service-orders';
@@ -78,7 +77,6 @@ const App = () => {
         canCreate: can(user, 'price_catalog.create') || can(user, 'price_catalog.manage'),
       });
     }
-    if (view === 'populator') return React.createElement(PopulatorView);
     const deleteOrderMatch = location.pathname.match(/^\/delete\/(.+)$/);
     if (deleteOrderMatch) return React.createElement(ServiceOrderDeleteView, { id: decodeURIComponent(deleteOrderMatch[1]), user });
     if (view === 'receiving') return React.createElement(ServiceOrderView, { user });

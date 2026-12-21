@@ -101,16 +101,6 @@ export const SIDEBAR_ITEMS = [
     permissions: ['ui.price_catalog'],
     icon: 'table-properties',
   },
-
-  /* FERRAMENTAS */
-  {
-    key: 'populator',
-    label: 'Populador',
-    group: 'Ferramentas',
-    status: 'ok',
-    permissions: ['ui.populator'],
-    icon: 'M4 6c0-2 16-2 16 0s-16 2-16 0Zm0 0v12c0 2 16 2 16 0V6M4 12c0 2 16 2 16 0',
-  },
 ];
 
 export const SIDEBAR_STATUS_LABEL = {
