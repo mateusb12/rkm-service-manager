@@ -3,14 +3,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Tooltip } from '../../../Tooltip';
-import { formatCommitDate } from '../../../shared/utils/date';
+import { useVersion } from '../../../shared/useVersion';
+import { formatCommitDate, formatRelativeTimeBR } from '../../../shared/utils/date';
 
-import { BUILD_COMMIT, BUILD_COMMIT_DATE, BUILD_COMMIT_TITLE, LOGIN_THEME_STORAGE_KEY } from './constants';
+import { LOGIN_THEME_STORAGE_KEY } from './constants';
 
 import { useAuth } from './AuthProvider';
 
 export function LoginPage() {
   const { user, backendOnline, login, devCredentials } = useAuth();
+  const version = useVersion();
   const isProduction = import.meta.env.PROD;
   const loginProfiles = isProduction ? [] : devCredentials;
   const navigate = useNavigate();
@@ -161,13 +163,14 @@ export function LoginPage() {
             </button>
             <div className="zenit-build-info">
               <Tooltip
-                content={`${BUILD_COMMIT}\n${formatCommitDate(BUILD_COMMIT_DATE)}\n${BUILD_COMMIT_TITLE}`}
+                content={`${version.commit}\n${formatCommitDate(version.date)}\n${version.title}`}
                 contentClassName={darkMode ? 'zenit-login-tooltip-dark' : 'zenit-login-tooltip-light'}
               >
                 <span>
-                  Commit do deploy: <code>{BUILD_COMMIT}</code>
+                  Commit do deploy: <code>{version.commit}</code>
                 </span>
               </Tooltip>
+              <div className="zenit-build-age">{formatRelativeTimeBR(version.date)}</div>
             </div>
           </form>
         </div>

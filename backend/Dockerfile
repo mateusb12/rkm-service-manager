@@ -6,8 +6,7 @@ COPY frontend/package*.json ./
 RUN npm ci
 
 COPY frontend/ ./
-ARG VITE_COMMIT_SHA=unknown
-RUN VITE_COMMIT_SHA="$VITE_COMMIT_SHA" npm run build
+RUN npm run build
 
 FROM python:3.12-slim
 

@@ -28,6 +28,7 @@ try:
     from .features.file_storage import register_file_storage
     from .features.price_catalog import register_price_catalog
     from .features.service_orders import register_service_orders
+    from .version import current_version
 except ImportError:
     from features.auth import register_auth
     from features.clients import register_clients
@@ -35,6 +36,7 @@ except ImportError:
     from features.file_storage import register_file_storage
     from features.price_catalog import register_price_catalog
     from features.service_orders import register_service_orders
+    from version import current_version
 
 
 LOGGER = logging.getLogger(__name__)
@@ -209,6 +211,13 @@ def serve_frontend(path: str = ""):
 @app.get("/health")
 def health():
     return jsonify({"status": "ok", "service": "rkm-service-manager-python"})
+
+
+@app.get("/health/version")
+def version():
+    response = jsonify(current_version())
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/")

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Tooltip } from '../../Tooltip';
 import { getLiveFeatureMetric, listPersistedFeatureMetrics, type FeatureMetricDraft } from './dev-feature-metrics-service';
 import { useLocalDevelopment } from '../../shared/dev/local-development';
-import { useCurrentGitBranch } from '../../shared/useCurrentGitBranch';
+import { useVersion } from '../../shared/useVersion';
 import { formatRoadmapDate } from '../../shared/utils/date';
 import { getRoadmapVersionTimebox } from '../time/roadmap-time';
 import { formatDuration } from '../../utils/DurationPicker';
@@ -141,7 +141,7 @@ function roadmapDateKey(date: Date) {
 
 export function RoadmapView() {
   const localDevelopmentEnabled = useLocalDevelopment();
-  const currentBranch = useCurrentGitBranch();
+  const { branch: currentBranch } = useVersion();
   const currentBranchFeatureId = getRoadmapFeatureForBranch(currentBranch)?.id;
   const [viewMode, setViewMode] = useState<'version' | 'area'>('version');
   const [versionId, setVersionId] = useState('V0');

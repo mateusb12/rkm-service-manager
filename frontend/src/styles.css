@@ -1037,6 +1037,11 @@ label.rkm-check input {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
 }
+.zenit-build-age {
+  margin-top: 3px;
+  font-size: var(--font-xs);
+  opacity: 0.8;
+}
 .rkm-tooltip {
   display: inline-block;
   outline: none;

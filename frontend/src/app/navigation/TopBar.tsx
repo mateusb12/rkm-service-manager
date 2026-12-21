@@ -6,12 +6,12 @@ import { GitBranch, Menu } from 'lucide-react';
 import { Tooltip } from '../../Tooltip';
 import { SIDEBAR_ITEMS } from './config';
 import { LOCAL_DEVELOPMENT_AVAILABLE, toggleLocalDevelopment, useLocalDevelopment } from '../../shared/dev/local-development';
-import { useCurrentGitBranch } from '../../shared/useCurrentGitBranch';
+import { useVersion } from '../../shared/useVersion';
 import { getIncompleteAcceptanceCriteriaForBranch } from '../../features/roadmap/roadmap-data';
 
 export const CleanTopBar = ({ view, darkMode, onToggleDarkMode, onHide, onOpenRoadmap, onToggleSidebar, subpageTitle, onSubpageBack }) => {
   const localDevelopmentEnabled = useLocalDevelopment();
-  const currentBranch = useCurrentGitBranch();
+  const { branch: currentBranch } = useVersion();
   const branchTooltip = [`[${currentBranch}]`, ...getIncompleteAcceptanceCriteriaForBranch(currentBranch).map((criterion) => `- ${criterion}`)].join(
     '\n',
   );

@@ -50,6 +50,7 @@ services:
       DEV_METRICS_DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must point to the Hostinger PostgreSQL instance}
       DB_PATH: ""
     volumes:
+      - ./.git:/app/.git:ro
       - type: volume
         source: rkm_tunnel_state
         target: /run/rkm-tunnel

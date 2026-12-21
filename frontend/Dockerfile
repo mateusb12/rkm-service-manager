@@ -2,7 +2,7 @@ FROM node:22-alpine
 
 WORKDIR /app
 COPY package*.json ./
-RUN apk add --no-cache git && npm ci
+RUN npm ci
 COPY . .
 
 EXPOSE 4173

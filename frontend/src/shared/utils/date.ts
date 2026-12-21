@@ -97,3 +97,20 @@ export function formatCommitDate(value: string): string {
   const pad = (part: number) => String(part).padStart(2, '0');
   return `${date.getDate()}-${MONTHS[date.getMonth()]}, ${pad(date.getHours())}h${pad(date.getMinutes())}`;
 }
+
+export function formatRelativeTimeBR(value: DateValue | null | undefined): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+
+  const totalMinutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
+  if (totalMinutes < 1) return 'agora';
+  if (totalMinutes < 60) return `${totalMinutes}m atrás`;
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) {
+    const minutes = totalMinutes % 60;
+    return `${totalHours}h${minutes > 0 ? `${String(minutes).padStart(2, '0')}m` : ''} atrás`;
+  }
+
+  return `${Math.floor(totalHours / 24)}d atrás`;
+}
