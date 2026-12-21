@@ -88,6 +88,29 @@ const V0_MILESTONE_FEATURES: Record<string, string[]> = {
   '2026-11-27': ['oficina/peritagem-cilindro'],
 };
 
+const V1_MILESTONE_DETAILS: Record<string, string[]> = {
+  '2026-12-09': [
+    'Mostrar a solução escolhida pelo mecânico lá na tabela do orçamento.',
+    'Preencher automaticamente o item do orçamento com a solução escolhida pelo mecânico.',
+    'Permitir ajustes na desmontagem mesmo após o bloqueio.',
+  ],
+  '2026-12-18': [
+    'Acompanhar o prazo da garantia e abrir uma nova OS ligada à original.',
+    'Registrar uma auditoria sempre que a OS mudar de etapa.',
+    'Escolher o responsável pela desmontagem na etapa de desmontagem.',
+    'Permitir que o Admin edite diagnóstico e solução de um componente após a desmontagem.',
+  ],
+  '2026-12-25': ['Capturar as medidas técnicas dos componentes.'],
+  '2027-01-01': ['Consolidar diagnóstico e solução por componente.'],
+  '2027-01-08': ['Validar o fluxo completo de cilindros com a oficina.'],
+  '2027-01-15': ['Concluir o fluxo de cilindros.'],
+  '2027-01-22': ['Gerar o PDF interno da ordem de serviço.'],
+  '2027-01-29': ['Gerar o PDF do orçamento para aprovação do cliente.'],
+  '2027-02-08': ['Entregar o laudo em PDF e ampliar a peritagem para outros equipamentos.'],
+};
+
+const V1_DELIVERED_MILESTONES = new Set(['2026-12-09', '2026-12-18']);
+
 function roadmapDateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
@@ -477,16 +500,19 @@ export function RoadmapView() {
                   const showLabel = isMilestone;
 
                   const position = (index / Math.max(1, roadmapTimebox.days.length - 1)) * 100;
-                  const milestoneFeatures =
-                    version.id === 'V0'
-                      ? V0_MILESTONE_FEATURES[roadmapDateKey(day)]?.flatMap((id) =>
-                          version.areas.flatMap((area) => area.features.filter((feature) => feature.id === id)),
-                        ) || []
-                      : [];
+                  const dateKey = roadmapDateKey(day);
+                  const milestoneDatePassed = dateKey < roadmapDateKey(roadmapTimebox.today);
+                  const milestoneFeatureIds = (version.id === 'V0' ? V0_MILESTONE_FEATURES[dateKey] : []) || [];
+                  const milestoneDetail = version.id === 'V1' ? V1_MILESTONE_DETAILS[dateKey] : undefined;
+                  const milestoneFeatures = milestoneFeatureIds.flatMap((id) =>
+                    version.areas.flatMap((area) => area.features.filter((feature) => feature.id === id)),
+                  );
                   const milestoneAreas = version.areas.filter((area) =>
                     milestoneFeatures.some((feature) => area.features.some((item) => item.id === feature.id)),
                   );
-                  const milestoneIsDelivered = milestoneFeatures.length > 0 && milestoneFeatures.every((feature) => feature.state === 'Concluída');
+                  const milestoneIsDelivered =
+                    (milestoneFeatures.length > 0 && milestoneFeatures.every((feature) => feature.state === 'Concluída')) ||
+                    (version.id === 'V1' && V1_DELIVERED_MILESTONES.has(dateKey));
                   const milestoneIsInProgress = milestoneFeatures.some((feature) => feature.state === 'Em andamento');
                   const milestoneHeadingClass = milestoneIsDelivered
                     ? 'text-emerald-300'
@@ -498,10 +524,22 @@ export function RoadmapView() {
                     : milestoneIsInProgress
                       ? 'h-4 w-4 rounded-full border border-orange-100 bg-orange-300 shadow-[0_0_8px_rgba(253,186,116,.45)]'
                       : 'h-4 w-4 rounded-full border border-amber-300 bg-amber-300/90 shadow-[0_0_8px_rgba(252,211,77,.25)]';
-                  const milestoneTooltipContent = milestoneFeatures.length ? (
+                  const milestoneTooltipContent = milestoneDetail ? (
                     <div className="space-y-1">
-                      <strong className={`block ${milestoneHeadingClass}`}>
-                        [{milestoneAreas.map((area) => area.title).join(' · ')}] Entregas previstas
+                      <strong className={`block ${milestoneIsDelivered ? 'text-emerald-300' : 'text-slate-300'}`}>
+                        [{dateKey === '2026-12-09' ? 'PCP · Oficina' : 'Oficina'}]{' '}
+                        {milestoneIsDelivered ? 'Entregas realizadas' : 'Entregas previstas'}
+                      </strong>
+                      <ul className="list-disc space-y-0.5 pl-4">
+                        {milestoneDetail.map((detail) => (
+                          <li key={detail}>{detail}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : milestoneFeatures.length ? (
+                    <div className="space-y-1">
+                      <strong className={`block ${milestoneDatePassed ? 'text-emerald-300' : milestoneHeadingClass}`}>
+                        [{milestoneAreas.map((area) => area.title).join(' · ')}] {milestoneDatePassed ? 'Entregas realizadas' : 'Entregas previstas'}
                       </strong>
                       <ul className="list-disc space-y-0.5 pl-4">
                         {milestoneFeatures.map((feature) => (

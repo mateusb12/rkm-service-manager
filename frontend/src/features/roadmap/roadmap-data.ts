@@ -197,8 +197,7 @@ export const ROADMAP: RoadmapVersion[] = [
     ],
     title: 'Mais situações da oficina',
     question: 'Além de cilindros, o sistema atende bombas, motores hidráulicos e outros equipamentos?',
-    description:
-      '• Fazer a peritagem de bombas, motores hidráulicos e outros equipamentos, além de cilindros.\n• Registrar medidas técnicas e organizar o diagnóstico e a solução de cada componente.\n• Registrar garantia, reabertura da OS e retrabalho.',
+    description: 'Ampliar a peritagem para outros equipamentos e completar a documentação em PDF da ordem de serviço.',
     areas: [
       {
         id: 'oficina',
@@ -230,8 +229,13 @@ export const ROADMAP: RoadmapVersion[] = [
       {
         id: 'finalizacao',
         title: 'Finalização',
-        objective: 'Tratar garantia e novas intervenções preservando o ciclo original.',
+        objective: 'Disponibilizar os documentos da OS e tratar novas intervenções preservando o ciclo original.',
         features: [
+          feature(
+            'finalizacao/documentos-pdf',
+            'PDFs da ordem de serviço',
+            'A OS disponibiliza três documentos em PDF com finalidade e conteúdo adequados a cada etapa:\nUm documento interno para acompanhamento da equipe.\nUm orçamento apresentado ao cliente para aprovação antes da execução.\nUm laudo de entrega com o serviço realizado e as informações técnicas relevantes.',
+          ),
           feature(
             'finalizacao/garantia',
             'Garantia da OS',
