@@ -10,10 +10,16 @@ import { useAuth } from './AuthProvider';
 import { DeploymentStatusCard } from './DeploymentStatusCard';
 import { useDeploymentStatus } from './useDeploymentStatus';
 
+/** Os deploys levam 1 a 2 minutos; passou disso com folga, travou e o login é liberado. */
+const MAX_DEPLOYMENT_BLOCK_MS = 5 * 60 * 1000;
+
 export function LoginPage() {
   const { user, backendOnline, login, devCredentials } = useAuth();
   const deploymentStatus = useDeploymentStatus();
   const version = useVersion(deploymentStatus?.state);
+  // Durante a publicação, publishedAt é o início do deploy; cada consulta de status reavalia o prazo.
+  const deploying = deploymentStatus?.state === 'publishing' && Date.now() - Date.parse(deploymentStatus.publishedAt ?? '') < MAX_DEPLOYMENT_BLOCK_MS;
+  const loginBlocked = !backendOnline || deploying;
   const isProduction = import.meta.env.PROD;
   const loginProfiles = isProduction ? [] : devCredentials;
   const navigate = useNavigate();
@@ -103,7 +109,7 @@ export function LoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="voce@rkm.com.br"
                 required
-                disabled={!backendOnline}
+                disabled={loginBlocked}
               />
             </label>
             <label className="block text-sm font-medium mt-4 mb-2">
@@ -115,7 +121,7 @@ export function LoginPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   required
-                  disabled={!backendOnline}
+                  disabled={loginBlocked}
                 />
                 <button
                   type="button"
@@ -123,7 +129,7 @@ export function LoginPage() {
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((visible) => !visible)}
-                  disabled={!backendOnline}
+                  disabled={loginBlocked}
                 >
                   <svg
                     aria-hidden="true"
@@ -157,7 +163,7 @@ export function LoginPage() {
             {!backendOnline && <div className="text-xs text-rose-300 mt-4">Ligue o backend para liberar o login.</div>}
             <button
               className="btn zenit-button-primary zenit-submit w-full justify-center mt-6 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!backendOnline || submitting}
+              disabled={loginBlocked || submitting}
             >
               {submitting ? 'Entrando...' : 'Entrar'}
             </button>
@@ -187,7 +193,8 @@ export function LoginPage() {
                 <button
                   key={credential.email}
                   type="button"
-                  className="zenit-surface zenit-dev-card text-left p-4"
+                  className="zenit-surface zenit-dev-card text-left p-4 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={loginBlocked}
                   onClick={() => {
                     setEmail(credential.email);
                     setPassword(credential.password);

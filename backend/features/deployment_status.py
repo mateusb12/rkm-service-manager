@@ -17,7 +17,7 @@ except ImportError:
     import version
 
 LOGGER = logging.getLogger(__name__)
-CACHE_SECONDS = 5
+CACHE_SECONDS = 2
 BRANCH_CACHE_SECONDS = 600
 # Deploys cancelados ou ignorados não mudam a instância: vale o anterior a eles.
 STATES = {
@@ -61,6 +61,21 @@ def _commit_details(base_url: str, token: str, application_uuid: str, deployment
     return {"commit": commit[:7], "branch": branch, "date": date, "title": title}
 
 
+def _last_log(deployment: dict) -> str:
+    """Última mensagem do próprio Coolify; a rota é pública, então comandos, saídas ocultas e avisos ficam de fora."""
+
+    try:
+        # Sem a permissão read:sensitive no token, o Coolify omite os logs.
+        for entry in reversed(json.loads(deployment.get("logs") or "[]")):
+            line = (entry.get("output") or "").strip().split("\n")[0]
+            visible = entry.get("hidden") is False and not entry.get("command")
+            if visible and entry.get("type") == "stdout" and line.strip("-"):
+                return line[:160]
+    except (ValueError, TypeError, AttributeError):
+        pass
+    return ""
+
+
 @lru_cache(maxsize=1)
 def _deployment_status(base_url: str, token: str, application_uuid: str, _cache_window: int) -> dict[str, str]:
     """A rota é pública; o cache evita repassar cada acesso ao Coolify, inclusive em falhas."""
@@ -73,6 +88,8 @@ def _deployment_status(base_url: str, token: str, application_uuid: str, _cache_
             if not state or deployment.get("pull_request_id"):
                 continue
             status = {"state": state}
+            if state == "publishing" and (log := _last_log(deployment)):
+                status["log"] = log
             # Deploys manuais podem começar com "HEAD" até o Coolify resolver o commit.
             commit = deployment.get("commit") or ""
             if re.fullmatch(r"[0-9a-f]{7,40}", commit):

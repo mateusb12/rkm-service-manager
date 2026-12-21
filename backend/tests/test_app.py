@@ -1,3 +1,5 @@
+import json
+
 from app import app
 from features.deployment_status import _deployment_status, _fetch_branch
 
@@ -115,6 +117,19 @@ def test_deployment_status_comes_from_coolify(monkeypatch, subtests):
             "state": "publishing",
             "publishedAt": "2026-12-21T20:00:00Z",
         }
+
+    with subtests.test(msg="publicação mostra a última linha visível do log"):
+        logs = [
+            {"type": "stdout", "hidden": False, "command": None, "output": "Removing old containers."},
+            {"type": "stdout", "hidden": False, "command": None, "output": "----------"},
+            {"type": "stdout", "hidden": True, "command": "docker build", "output": "segredo"},
+            {"type": "stderr", "hidden": False, "command": None, "output": "segredo"},
+        ]
+        assert (
+            status({"status": "in_progress", "logs": json.dumps(logs)})["log"]
+            == "Removing old containers."
+        )
+        assert "log" not in status({**finished, "logs": json.dumps(logs)})
 
     with subtests.test(msg="cancelados e previews de PR são ignorados"):
         assert (

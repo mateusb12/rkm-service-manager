@@ -1087,6 +1087,7 @@ label.rkm-check input {
 }
 .zenit-deployment-description {
   margin-top: 4px;
+  overflow-wrap: anywhere;
   font-size: var(--font-xs);
   line-height: 1.45;
   opacity: 0.82;

@@ -14,6 +14,11 @@ type Props = {
   darkMode: boolean;
 };
 
+const TOOLTIP_COLORS = {
+  dark: { commit: '#60a5fa', branch: '#4ade80', date: '#fbbf24', type: '#f472b6', scope: '#c084fc' },
+  light: { commit: '#1d4ed8', branch: '#15803d', date: '#b45309', type: '#be185d', scope: '#7e22ce' },
+};
+
 export function DeploymentStatusCard({ status, availableCommit, availableBranch, availableDate, availableTitle, darkMode }: Props) {
   const compact = status.state === 'completed';
   // O commit do deploy pode diferir do que o backend está rodando; os detalhes acompanham o commit exibido.
@@ -22,6 +27,9 @@ export function DeploymentStatusCard({ status, availableCommit, availableBranch,
     : { commit: availableCommit, branch: availableBranch, date: availableDate, title: availableTitle };
   const hasDate = date && date !== 'unknown';
   const hasCommit = commit && commit !== 'unknown';
+  const colors = TOOLTIP_COLORS[darkMode ? 'dark' : 'light'];
+  // "feat(Escopo): descrição"; títulos fora desse padrão ficam sem cor.
+  const [, type, scope, description] = title?.match(/^(\w+)(?:\(([^)]+)\))?(!?:.*)$/) ?? [];
   const stateClass = `zenit-deployment-${status.state}`;
 
   return (
@@ -47,7 +55,7 @@ export function DeploymentStatusCard({ status, availableCommit, availableBranch,
               {status.state === 'unknown' && 'Versão disponível'}
             </div>
             <p className="zenit-deployment-description">
-              {status.state === 'publishing' && 'Uma nova versão está sendo disponibilizada nesta instância.'}
+              {status.state === 'publishing' && (status.log || 'Uma nova versão está sendo disponibilizada nesta instância.')}
               {status.state === 'failed' && 'A publicação não foi concluída. Consulte os logs de deploy.'}
               {status.state === 'unknown' && 'Não há informações sobre uma publicação em andamento.'}
             </p>
@@ -71,14 +79,41 @@ export function DeploymentStatusCard({ status, availableCommit, availableBranch,
               <>
                 <span className="zenit-deployment-commit">
                   <Tooltip
-                    content={[
-                      `Commit: ${commit}`,
-                      branch && branch !== 'unknown' ? `Branch: ${branch}` : '',
-                      hasDate ? `Data do commit: ${formatCommitDate(date)}` : '',
-                      title && title !== 'unknown' ? title : '',
-                    ]
-                      .filter(Boolean)
-                      .join('\n')}
+                    content={
+                      <>
+                        <span style={{ color: colors.commit }}>Commit</span>: {commit}
+                        {branch && branch !== 'unknown' && (
+                          <>
+                            {'\n'}
+                            <span style={{ color: colors.branch }}>Branch</span>: {branch}
+                          </>
+                        )}
+                        {hasDate && (
+                          <>
+                            {'\n'}
+                            <span style={{ color: colors.date }}>Data do commit</span>: {formatCommitDate(date)}
+                          </>
+                        )}
+                        {title && title !== 'unknown' && (
+                          <>
+                            {'\n'}
+                            {type ? (
+                              <>
+                                <span style={{ color: colors.type }}>{type}</span>
+                                {scope && (
+                                  <>
+                                    (<span style={{ color: colors.scope }}>{scope}</span>)
+                                  </>
+                                )}
+                                {description}
+                              </>
+                            ) : (
+                              title
+                            )}
+                          </>
+                        )}
+                      </>
+                    }
                     contentClassName={darkMode ? 'zenit-login-tooltip-dark' : 'zenit-login-tooltip-light'}
                     targetClassName="inline-flex"
                   >

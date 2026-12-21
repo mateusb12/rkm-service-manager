@@ -12,5 +12,7 @@ export type DeploymentStatus = {
   date?: string;
   title?: string;
   publishedAt?: string;
+  /** Última linha do log do Coolify, só durante a publicação. */
+  log?: string;
   steps?: DeploymentStep[];
 };
