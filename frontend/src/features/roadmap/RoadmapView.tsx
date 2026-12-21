@@ -15,9 +15,9 @@ import { FOUNDATION_FEATURES, getAreaProjections, getRoadmapFeatureForBranch, RO
 
 const COLORS = {
   V0: {
-    dot: 'bg-emerald-400 text-emerald-950',
-    border: 'border-emerald-400',
-    glow: 'shadow-[0_0_15px_3px_rgba(52,211,153,.35)]',
+    dot: 'bg-slate-500 text-slate-100',
+    border: 'border-slate-500',
+    glow: 'shadow-[0_0_12px_2px_rgba(100,116,139,.25)]',
     name: 'Ciclo operacional',
   },
   V1: {
@@ -108,6 +108,13 @@ export function RoadmapView() {
   );
 
   const areaProjections = React.useMemo(() => getAreaProjections(visibleRoadmap), [visibleRoadmap]);
+
+  React.useEffect(() => {
+    const branchVersion = currentBranch.match(/^versions\/(v\d+)$/i)?.[1].toUpperCase();
+    if (branchVersion && visibleRoadmap.some((entry) => entry.id === branchVersion)) {
+      setVersionId(branchVersion);
+    }
+  }, [currentBranch, visibleRoadmap]);
 
   React.useEffect(() => {
     if (!localDevelopmentEnabled) return;
@@ -365,7 +372,13 @@ export function RoadmapView() {
                     >
                       {v.id}
                     </span>
-                    <span className="mt-2 block text-[11px] font-medium text-slate-200">{c.name}</span>
+                    {v.id === 'V0' ? (
+                      <span className="mt-2 inline-block rounded-full border border-slate-600/70 bg-slate-800/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                        Encerrada
+                      </span>
+                    ) : (
+                      <span className="mt-2 block text-[11px] font-medium text-slate-200">{c.name}</span>
+                    )}
                   </button>
                 );
               })
