@@ -5,6 +5,7 @@ export function Tooltip({
   content,
   children,
   className,
+  contentClassName,
   style,
   targetClassName,
   mode = 'cursor',
@@ -13,6 +14,7 @@ export function Tooltip({
   content: ReactNode;
   children: ReactNode;
   className?: string;
+  contentClassName?: string;
   style?: CSSProperties;
   targetClassName?: string;
   mode?: 'cursor' | 'anchor';
@@ -118,7 +120,7 @@ export function Tooltip({
       {createPortal(
         <span
           ref={bubbleRef}
-          className={`rkm-tooltip-content${visible ? ' is-visible' : ''}`}
+          className={`rkm-tooltip-content${contentClassName ? ` ${contentClassName}` : ''}${visible ? ' is-visible' : ''}`}
           role="tooltip"
           style={{
             left: point.x,

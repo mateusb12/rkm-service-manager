@@ -160,7 +160,10 @@ export function LoginPage() {
               {submitting ? 'Entrando...' : 'Entrar'}
             </button>
             <div className="zenit-build-info">
-              <Tooltip content={`${BUILD_COMMIT}\n${formatCommitDate(BUILD_COMMIT_DATE)}\n${BUILD_COMMIT_TITLE}`}>
+              <Tooltip
+                content={`${BUILD_COMMIT}\n${formatCommitDate(BUILD_COMMIT_DATE)}\n${BUILD_COMMIT_TITLE}`}
+                contentClassName={darkMode ? 'zenit-login-tooltip-dark' : 'zenit-login-tooltip-light'}
+              >
                 <span>
                   Commit do deploy: <code>{BUILD_COMMIT}</code>
                 </span>
