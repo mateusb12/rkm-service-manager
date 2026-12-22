@@ -261,12 +261,13 @@ def test_role_access_rules_endpoint_returns_backend_profiles(auth_client):
     assert by_key["commercial_supervisor"]["label"] == "Supervisor Comercial"
     assert by_key["commercial_supervisor"]["permissions"] == by_key["admin"]["permissions"]
     assert by_key["commercial_supervisor"]["capabilities"] == by_key["admin"]["capabilities"]
-    for role_key in ("mechanic", "workshop_supervisor", "commercial"):
+    for role_key in ("mechanic", "commercial"):
         assert "*" not in by_key[role_key]["permissions"]
         assert "users.manage" not in by_key[role_key]["permissions"]
         assert "ui.users" not in by_key[role_key]["capabilities"]
-    assert "users.manage" in by_key["pcp"]["permissions"]
-    assert "ui.users" in by_key["pcp"]["capabilities"]
+    for role_key in ("pcp", "workshop_supervisor"):
+        assert "users.manage" in by_key[role_key]["permissions"]
+        assert "ui.users" in by_key[role_key]["capabilities"]
     assert "service.create" not in by_key["mechanic"]["permissions"]
     assert "clients.manage" not in by_key["commercial"]["permissions"]
     assert "service.delete" not in by_key["mechanic"]["permissions"]
@@ -327,3 +328,83 @@ def test_commercial_supervisor_can_manage_users_and_reset_password(auth_client):
     assert login(auth_client, "gerenciado@rkm.com.br", "Senha@123").status_code == 401
     assert login(auth_client, "gerenciado@rkm.com.br", "NovaSenha@123").status_code == 200
 
+
+def test_workshop_supervisor_manages_users_except_privileged_roles(auth_client):
+    admin_tokens = login(auth_client, "admin@rkm.com.br")
+    supervisor = auth_client.post(
+        "/admin/users",
+        headers={"Authorization": f"Bearer {admin_tokens.json['accessToken']}"},
+        json={
+            "name": "Raimundo",
+            "email": "raimundo@rkm.com.br",
+            "role": "workshop_supervisor",
+            "password": "Senha@123",
+        },
+    )
+    assert supervisor.status_code == 201
+    tokens = login(auth_client, "raimundo@rkm.com.br", "Senha@123")
+    headers = {"Authorization": f"Bearer {tokens.json['accessToken']}"}
+    listed = auth_client.get("/admin/users", headers=headers)
+    assert listed.status_code == 200
+    ids = {user["role"]: user["id"] for user in listed.json}
+
+    payload = {"name": "Novo", "email": "novo@rkm.com.br", "password": "Senha@123"}
+    for role in ("admin", "commercial_supervisor", "pcp"):
+        denied = auth_client.post("/admin/users", headers=headers, json={**payload, "role": role})
+        assert denied.status_code == 403
+    created = auth_client.post("/admin/users", headers=headers, json={**payload, "role": "commercial"})
+    assert created.status_code == 201
+    created_url = f"/admin/users/{created.json['id']}"
+    assert auth_client.patch(created_url, headers=headers, json={"role": "admin"}).status_code == 403
+    assert auth_client.patch(created_url, headers=headers, json={"name": "Editado"}).status_code == 200
+
+    admin_url = f"/admin/users/{ids['admin']}"
+    assert auth_client.patch(admin_url, headers=headers, json={"password": "Invadida@123"}).status_code == 403
+    assert auth_client.delete(admin_url, headers=headers).status_code == 403
+    assert auth_client.delete(f"{admin_url}/permanent", headers=headers).status_code == 403
+
+
+@pytest.mark.parametrize("role", ["admin", "commercial_supervisor"])
+def test_pcp_cannot_touch_admin_accounts(auth_client, role):
+    admin_tokens = login(auth_client, "admin@rkm.com.br")
+    target = auth_client.post(
+        "/admin/users",
+        headers={"Authorization": f"Bearer {admin_tokens.json['accessToken']}"},
+        json={"name": "Alvo", "email": "alvo@rkm.com.br", "role": role, "password": "Senha@123"},
+    )
+    assert target.status_code == 201
+    url = f"/admin/users/{target.json['id']}"
+    pcp_tokens = login(auth_client)
+    headers = {"Authorization": f"Bearer {pcp_tokens.json['accessToken']}"}
+
+    assert auth_client.patch(url, headers=headers, json={"password": "Invadida@123"}).status_code == 403
+    assert auth_client.patch(url, headers=headers, json={"role": "mechanic", "bench": "Mecânico A"}).status_code == 403
+    assert auth_client.delete(url, headers=headers).status_code == 403
+    assert auth_client.delete(f"{url}/permanent", headers=headers).status_code == 403
+    assert login(auth_client, "alvo@rkm.com.br", "Senha@123").status_code == 200
+
+
+def test_commercial_supervisor_cannot_touch_or_grant_admin(auth_client):
+    admin_tokens = login(auth_client, "admin@rkm.com.br")
+    admin_headers = {"Authorization": f"Bearer {admin_tokens.json['accessToken']}"}
+    payload = {"name": "Supervisor", "email": "sup@rkm.com.br", "password": "Senha@123"}
+    supervisor = auth_client.post(
+        "/admin/users", headers=admin_headers, json={**payload, "role": "commercial_supervisor"}
+    )
+    assert supervisor.status_code == 201
+    tokens = login(auth_client, "sup@rkm.com.br", "Senha@123")
+    headers = {"Authorization": f"Bearer {tokens.json['accessToken']}"}
+    admin_url = f"/admin/users/{admin_tokens.json['user']['id']}"
+
+    assert auth_client.patch(admin_url, headers=headers, json={"password": "Invadida@123"}).status_code == 403
+    assert auth_client.delete(admin_url, headers=headers).status_code == 403
+    assert auth_client.delete(f"{admin_url}/permanent", headers=headers).status_code == 403
+
+    new_user = {**payload, "email": "novo@rkm.com.br"}
+    assert auth_client.post("/admin/users", headers=headers, json={**new_user, "role": "admin"}).status_code == 403
+    created = auth_client.post("/admin/users", headers=headers, json={**new_user, "role": "pcp"})
+    assert created.status_code == 201
+    promoted = auth_client.patch(
+        f"/admin/users/{created.json['id']}", headers=headers, json={"role": "admin"}
+    )
+    assert promoted.status_code == 403

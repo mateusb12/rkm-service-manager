@@ -71,14 +71,11 @@ ADMIN_OPERATIONAL_CAPABILITIES = [
     capability for capability in ROLE_CAPABILITIES["admin"] if capability != "ui.users"
 ]
 
+# PCP and workshop supervisors can manage users, while the auth controller
+# limits what they may do with privileged roles.
 for role in ("pcp", "workshop_supervisor"):
-    ROLE_PERMISSIONS[role] = ADMIN_OPERATIONAL_PERMISSIONS
-    ROLE_CAPABILITIES[role] = ADMIN_OPERATIONAL_CAPABILITIES
-
-# PCP can manage users, while its controller limits which privileged roles it
-# may assign. Workshop supervisors retain operational access only.
-ROLE_PERMISSIONS["pcp"] = [*ADMIN_OPERATIONAL_PERMISSIONS, "users.manage"]
-ROLE_CAPABILITIES["pcp"] = [*ADMIN_OPERATIONAL_CAPABILITIES, "ui.users"]
+    ROLE_PERMISSIONS[role] = [*ADMIN_OPERATIONAL_PERMISSIONS, "users.manage"]
+    ROLE_CAPABILITIES[role] = [*ADMIN_OPERATIONAL_CAPABILITIES, "ui.users"]
 
 ROLE_LABELS = {
     "admin": "Admin",

@@ -47,7 +47,13 @@ from .repository import (
 from .schema import CreateUserSchema, LoginSchema, SchemaError, UpdateUserSchema
 
 
-PCP_UNASSIGNABLE_ROLES = {"admin", "commercial_supervisor", "pcp"}
+PRIVILEGED_ROLES = {"admin", "commercial_supervisor", "pcp"}
+# Roles whose accounts each limited manager may neither change nor grant.
+OFF_LIMITS_ROLES = {
+    "workshop_supervisor": PRIVILEGED_ROLES,
+    "pcp": {"admin", "commercial_supervisor"},
+    "commercial_supervisor": {"admin"},
+}
 AUTH_TRANSPORT_HEADER = "X-Auth-Transport"
 REFRESH_TOKEN_HEADER = "X-Refresh-Token"
 AUTH_BLUEPRINT = Blueprint("auth", __name__, url_prefix="/auth")
@@ -60,6 +66,11 @@ ACCESS_MATRIX_ROLE_KEYS = (
     "mechanic",
     "commercial",
 )
+
+
+def cannot_manage(role: str) -> bool:
+    """Tell whether accounts with this role are off limits to the current user."""
+    return role in OFF_LIMITS_ROLES.get(g.current_user.role, ())
 
 
 def schema_error_response(error: SchemaError):
@@ -259,7 +270,7 @@ def list_users():
 def list_role_permissions():
     roles = []
     for role in ACCESS_MATRIX_ROLE_KEYS:
-        if g.current_user.role == "pcp" and role in PCP_UNASSIGNABLE_ROLES:
+        if g.current_user.role == "pcp" and role in PRIVILEGED_ROLES:
             continue
         permissions = permissions_for_role(role)
         capabilities = capabilities_for_role(role)
@@ -283,7 +294,7 @@ def create_user():
         input_data = CreateUserSchema.from_payload(request.get_json(silent=True))
     except SchemaError as error:
         return schema_error_response(error)
-    if g.current_user.role == "pcp" and input_data.role in PCP_UNASSIGNABLE_ROLES:
+    if cannot_manage(input_data.role) or g.current_user.role == input_data.role == "pcp":
         return jsonify({"error": "role_assignment_forbidden"}), 403
     database = session()
     try:
@@ -324,9 +335,10 @@ def update_user(user_id: str):
             return jsonify({"error": "user_not_found"}), 404
         changes = dict(input_data.changes)
         target_role = changes.get("role", user.role)
+        if cannot_manage(user.role) or cannot_manage(target_role):
+            return jsonify({"error": "role_assignment_forbidden"}), 403
         if (g.current_user.role == "pcp" and "role" in changes
-                and (target_role in {"admin", "commercial_supervisor"}
-                     or (target_role == "pcp" and user.id != g.current_user.id))):
+                and target_role == "pcp" and user.id != g.current_user.id):
             return jsonify({"error": "role_assignment_forbidden"}), 403
         target_bench = changes.get("bench", user.bench)
         if target_role == "mechanic" and not target_bench:
@@ -352,6 +364,8 @@ def deactivate_user(user_id: str):
         user = find_any_user(database, user_id)
         if not user:
             return jsonify({"error": "user_not_found"}), 404
+        if cannot_manage(user.role):
+            return jsonify({"error": "role_assignment_forbidden"}), 403
         deactivate_user_record(database, user)
         database.commit()
         return jsonify(summarize_user(user))
@@ -367,6 +381,8 @@ def hard_delete_user(user_id: str):
         user = find_any_user(database, user_id)
         if not user:
             return jsonify({"error": "user_not_found"}), 404
+        if cannot_manage(user.role):
+            return jsonify({"error": "role_assignment_forbidden"}), 403
         if user.active:
             return jsonify({"error": "active_user_cannot_be_deleted"}), 409
         hard_delete_user_record(database, user)

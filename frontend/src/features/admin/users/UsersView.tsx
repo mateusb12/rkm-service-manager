@@ -173,6 +173,9 @@ export function UsersView() {
       if (error instanceof Error && error.message === 'email_already_exists') {
         throw new Error('Este e-mail já está cadastrado.');
       }
+      if (error instanceof Error && error.message === 'role_assignment_forbidden') {
+        throw new Error('Seu cargo não permite gerenciar usuários com este perfil.');
+      }
       throw new Error('Não foi possível salvar o usuário.');
     }
   }
