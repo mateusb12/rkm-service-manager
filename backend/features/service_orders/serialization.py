@@ -181,6 +181,17 @@ def serialize_service_order(order: ServiceOrder, role: str) -> dict[str, Any]:
 
     if role == "commercial":
         result["photos"] = {"arrival": (payload.get("photos") or {}).get("arrival") or []}
+        # The commercial budget report consolidates these details from earlier
+        # stages. Expose only the fields rendered by that report, without
+        # granting access to those stages for editing.
+        report_fields = (
+            "invoiceNumber", "openingDate", "claimedDefect",
+            "cylinderInternalDiameter", "cylinderExternalDiameter", "cylinderLength",
+            "cylinderRodDiameter", "cylinderRodLength", "cylinderStroke",
+            "disassemblyOperator", "disassemblyStartedAt", "disassemblyEndedAt",
+            "disassemblyNotes",
+        )
+        result.update({field: payload[field] for field in report_fields if field in payload})
 
     # Keep the existing flat response for roles that can inspect the full OS.
     if role == "admin":
