@@ -8,7 +8,7 @@ from .stages import ServiceOrderStage
 
 DIMENSIONS = (
     "cylinderInternalDiameter", "cylinderExternalDiameter", "cylinderLength",
-    "cylinderStroke", "cylinderRodDiameter",
+    "cylinderRodDiameter", "cylinderRodLength", "cylinderStroke",
 )
 CYLINDER_ORDER_TYPES = {"Cilindro", "Cilindro hidráulico", "Cilindro pneumático"}
 ASSESSMENT_RESULTS = {"Conforme", "Não conforme"}

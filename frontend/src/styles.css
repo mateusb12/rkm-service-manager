@@ -4572,9 +4572,9 @@ html.dark .service-entry-warranty-card.is-urgent {
   width: 100%;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
+  gap: 16px;
 }
 
 .service-entry-photo-field-checklist .service-entry-invoice-selected-card {

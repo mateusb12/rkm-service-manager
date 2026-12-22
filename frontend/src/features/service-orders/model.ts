@@ -39,9 +39,10 @@ export const isCylinderOrderType = (orderType) => orderType === 'Cilindro' || CY
 export const CYLINDER_DIMENSIONS = [
   { key: 'cylinderInternalDiameter', label: 'Diâmetro interno', placeholder: 'Ex.: 80' },
   { key: 'cylinderExternalDiameter', label: 'Diâmetro externo', placeholder: 'Ex.: 95' },
-  { key: 'cylinderLength', label: 'Comprimento', placeholder: 'Ex.: 500' },
-  { key: 'cylinderStroke', label: 'Curso', placeholder: 'Ex.: 300' },
-  { key: 'cylinderRodDiameter', label: 'Diâmetro da haste', placeholder: 'Ex.: 50' },
+  { key: 'cylinderLength', label: 'Comprimento da camisa', placeholder: 'Ex.: 500' },
+  { key: 'cylinderRodDiameter', label: 'Diâmetro externo da haste', placeholder: 'Ex.: 50' },
+  { key: 'cylinderRodLength', label: 'Comprimento da haste', placeholder: 'Ex.: 600' },
+  { key: 'cylinderStroke', label: 'Curso da haste', placeholder: 'Ex.: 300' },
 ];
 
 const LEGACY_CYLINDER_COMPONENTS = {
@@ -242,6 +243,7 @@ export const createEmptyServiceEntry = () => ({
   cylinderLength: '',
   cylinderStroke: '',
   cylinderRodDiameter: '',
+  cylinderRodLength: '',
   cylinderOptionalItems: [],
   cylinderOptionalItemsOther: '',
 

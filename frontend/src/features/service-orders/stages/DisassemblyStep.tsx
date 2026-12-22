@@ -205,13 +205,32 @@ export const ServiceOrderDisassemblyStep = ({
             <h3 className="text-sm font-semibold text-slate-200">Dimensões do cilindro</h3>
             <p className="mt-1 text-xs text-slate-500">Preencha as medidas em milímetros antes de começar a desmontagem.</p>
           </div>
-          <div className="md:col-span-3 grid gap-4 md:grid-cols-5">
-            {CYLINDER_DIMENSIONS.map(({ key, label, placeholder }) => (
-              <Field key={key} label={`${label} (mm)`} required>
-                <LockableField locked={preparationLocked} onUnlock={onUnlock}>
-                  <TextInput type="number" value={form[key]} disabled={saving} onChange={(value) => set(key, value)} placeholder={placeholder} />
-                </LockableField>
-              </Field>
+          <div className="md:col-span-3">
+            {[
+              { title: 'Camisa', icon: '/assets/componentes-cilindro/camisa.png', fields: CYLINDER_DIMENSIONS.slice(0, 3) },
+              { title: 'Haste', icon: '/assets/componentes-cilindro/haste.png', fields: CYLINDER_DIMENSIONS.slice(3) },
+            ].map(({ title, icon, fields }, index) => (
+              <div key={title} className={index === 1 ? 'mt-4 border-t border-dotted border-rkmborder pt-4' : ''}>
+                <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold text-sky-300">
+                  <img src={icon} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 object-contain" />
+                  {title}
+                </h4>
+                <div className="grid gap-4 md:grid-cols-3">
+                  {fields.map(({ key, label, placeholder }) => (
+                    <Field key={key} label={`${label.replace(' da camisa', '').replace(' da haste', '')} (mm)`} required>
+                      <LockableField locked={preparationLocked} onUnlock={onUnlock}>
+                        <TextInput
+                          type="number"
+                          value={form[key]}
+                          disabled={saving}
+                          onChange={(value) => set(key, value)}
+                          placeholder={placeholder}
+                        />
+                      </LockableField>
+                    </Field>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
           <div className="md:col-span-3 flex flex-wrap items-center gap-3">

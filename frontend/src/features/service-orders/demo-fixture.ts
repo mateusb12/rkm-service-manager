@@ -30,6 +30,7 @@ export const createDemoServiceEntry = () => {
     cylinderLength: '500',
     cylinderStroke: '300',
     cylinderRodDiameter: '50',
+    cylinderRodLength: '600',
     cylinderOptionalItems: ['Camisa', 'Haste', 'Vedação'],
     disassemblyChecklist: createEmptyDisassemblyChecklist(['Camisa', 'Haste', 'Vedação']),
     claimedDefect: 'Perda de pressão relatada pelo cliente (exemplo).',

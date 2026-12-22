@@ -82,9 +82,10 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
           ? `
       <div><dt>Diâmetro interno</dt><dd>${show(form.cylinderInternalDiameter, ' mm')}</dd></div>
       <div><dt>Diâmetro externo</dt><dd>${show(form.cylinderExternalDiameter, ' mm')}</dd></div>
-      <div><dt>Diâmetro da haste</dt><dd>${show(form.cylinderRodDiameter, ' mm')}</dd></div>
-      <div><dt>Comprimento</dt><dd>${show(form.cylinderLength, ' mm')}</dd></div>
-      <div><dt>Curso</dt><dd>${show(form.cylinderStroke, ' mm')}</dd></div>`
+      <div><dt>Comprimento da camisa</dt><dd>${show(form.cylinderLength, ' mm')}</dd></div>
+      <div><dt>Diâmetro externo da haste</dt><dd>${show(form.cylinderRodDiameter, ' mm')}</dd></div>
+      <div><dt>Comprimento da haste</dt><dd>${show(form.cylinderRodLength, ' mm')}</dd></div>
+      <div><dt>Curso da haste</dt><dd>${show(form.cylinderStroke, ' mm')}</dd></div>`
           : ''
       }
       <div style="grid-column: 1 / -1"><dt>Defeito relatado</dt><dd class="notes">${show(form.claimedDefect)}</dd></div>
