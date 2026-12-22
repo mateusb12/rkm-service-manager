@@ -181,13 +181,19 @@ export const getManualBudgetItem = (description) => {
 
 /** One budget line per disassembly solution line. Budgets saved as a single line per component stay that way. */
 export const getServiceOrderBudgetLines = (item) => {
+  // A manual line (unit without catalog item) saved without a name takes the one written in the disassembly solution.
+  const getLineName = (line, solutionIndex) => {
+    if (line.budgetItem || line.budgetItemId != null || !line.budgetUnit) return line.budgetItem || '';
+    const solution = getBudgetLineSolution(item, { solutionIndex });
+    return solution === '—' ? '' : getManualBudgetItem(solution).budgetItem;
+  };
   const createLine = (line, solutionIndex) => ({
-    budgetItem: '',
     budgetItemId: null,
     budgetUnit: '',
     budgetUnitPriceCents: 0,
     stockReceived: false,
     ...line,
+    budgetItem: getLineName(line, solutionIndex),
     solutionIndex,
     // '' was never filled in; null was cleared by the user and must stay empty.
     budgetQuantity:

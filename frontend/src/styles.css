@@ -5085,6 +5085,28 @@ html.dark .service-entry-warranty-card.is-urgent {
   box-shadow: inset 3px 0 #60a5fa;
 }
 
+/* Before the missing-stock rules on purpose: when a row has both, the stock color wins and the price text remains. */
+.service-entry-table tbody tr.is-budget-price-atypical,
+.service-entry-table tbody tr.is-budget-price-atypical:hover {
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: inset 3px 0 #f59e0b;
+}
+
+.service-entry-budget-price-warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.zenit-dark .service-entry-budget-price-warning,
+html.dark .service-entry-budget-price-warning {
+  color: #fbbf24;
+}
+
 .service-entry-table tbody tr.is-budget-stock-missing {
   background: rgba(244, 63, 94, 0.1);
   box-shadow: inset 3px 0 #fb7185;

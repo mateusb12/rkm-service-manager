@@ -91,7 +91,7 @@ export function SearchableSelector<Option>({
 
   const keyboardOptions = loading || error ? [] : visibleOptions;
   const customIndex = keyboardOptions.length;
-  const canSelectCustom = Boolean(onSelectCustom && showCustomOption && !loading && !error && visibleOptions.length === 0);
+  const canSelectCustom = Boolean(onSelectCustom && showCustomOption && !loading && !error && normalizedSearch && visibleOptions.length === 0);
   const optionCount = customIndex + (canSelectCustom ? 1 : 0);
 
   function selectCustom() {
@@ -247,9 +247,7 @@ export function SearchableSelector<Option>({
               onMouseDown={(event) => event.preventDefault()}
               onClick={selectCustom}
             >
-              <span className="block text-sm font-medium text-sky-300">
-                {searchTerm.trim() ? `+ Usar "${searchTerm.trim()}" como item avulso` : '+ Informar item avulso'}
-              </span>
+              <span className="block text-sm font-medium text-sky-300">{`+ Usar "${searchTerm.trim()}" como item avulso`}</span>
               <span className="block text-xs text-slate-500">Informar nome e preço sem cadastrar no catálogo</span>
             </button>
           )}

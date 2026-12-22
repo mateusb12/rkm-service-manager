@@ -1,4 +1,4 @@
-import { Copy, LockKeyhole, Trash2 } from 'lucide-react';
+import { Copy, LockKeyhole, Trash2, TriangleAlert } from 'lucide-react';
 
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { listPriceCatalogItems } from '../../commercial/price-catalog/service';
@@ -8,6 +8,10 @@ import { ServiceOrderBudgetReport } from '../ServiceOrderBudgetReport';
 import { getBudgetLineSolution, getManualBudgetItem, getServiceOrderBudgetLines } from '../model';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { ServiceEntrySection } from './common';
+
+// ponytail: fixed threshold; prices up to R$ 1,00 are usually placeholders. Compare with past budgets if this misses real cases.
+const ATYPICAL_PRICE_MAX_CENTS = 100;
+const hasAtypicalPrice = (line) => Boolean(line.budgetItem?.trim()) && Number(line.budgetUnitPriceCents || 0) <= ATYPICAL_PRICE_MAX_CENTS;
 
 export const ServiceOrderBudgetStep = ({
   form,
@@ -113,7 +117,7 @@ export const ServiceOrderBudgetStep = ({
                             key={`${item.component}-${lineIndex}`}
                             className={`is-budget-multiline${lineIndex === 0 ? ' is-budget-multiline-start' : ''}${
                               highlightMissingStock && line.budgetItem?.trim() && !line.stockReceived ? ' is-budget-stock-missing' : ''
-                            }`}
+                            }${hasAtypicalPrice(line) ? ' is-budget-price-atypical' : ''}`}
                           >
                             {lineIndex === 0 && (
                               <td rowSpan={lines.length}>
@@ -196,7 +200,7 @@ export const ServiceOrderBudgetStep = ({
                                   getOptionIcon={(catalogItem) => (catalogItem.type === 'service' ? '/assets/serviço.png' : '/assets/produto.png')}
                                   placeholder="Buscar no catálogo"
                                   listLabel="Catálogo"
-                                  emptyLabel="Nenhum item encontrado."
+                                  emptyLabel="Nenhum item encontrado. Digite o nome para usar como item avulso."
                                   onSelect={(catalogItem) =>
                                     updateBudgetLine(item.component, lineIndex, {
                                       budgetItem: catalogItem.name,
@@ -295,6 +299,12 @@ export const ServiceOrderBudgetStep = ({
                                 <span className="text-sm text-slate-300">{formatPriceCents(line.budgetUnitPriceCents || 0)}</span>
                               ) : (
                                 '—'
+                              )}
+                              {hasAtypicalPrice(line) && (
+                                <span className="service-entry-budget-price-warning">
+                                  <TriangleAlert size={13} aria-hidden="true" />
+                                  {line.budgetUnitPriceCents ? 'Confira o valor' : 'Sem valor'}
+                                </span>
                               )}
                             </td>
                             <td className="whitespace-nowrap font-semibold text-slate-100">
