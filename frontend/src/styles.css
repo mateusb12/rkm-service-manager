@@ -5424,33 +5424,65 @@ html:not(.dark) .app-shell .service-entry-page .service-entry-action-save {
   color: #1d4ed8;
 }
 
-html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-done > span:first-child {
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-done {
   border-color: #34d399;
-  background: #d1fae5;
-  color: #047857;
+  background: #ecfdf5;
+  color: #064e3b;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-done > span:first-child {
+  border-color: #047857;
+  background: #047857;
+  color: #fff;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-selected-done {
+  border-color: #047857;
+  box-shadow: 0 0 0 1px #047857;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-active,
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-current {
+  border-color: #c9a24f;
+  background: #fef3c7;
+  color: #713f12;
+  box-shadow: none;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-active > span:first-child,
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-current:not(.is-locked) > span:first-child {
+  border-color: #854d0e;
+  background: #854d0e;
+  color: #fff;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-selected-current {
+  border-color: #a16207;
+  box-shadow: 0 0 0 1px #a16207;
 }
 
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step:not(.is-done):not(.is-current):not(.is-active)::after,
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked::after {
-  background: #cbd5e1;
+  background: #94a3b8;
   box-shadow: none;
 }
 
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-active:not(.is-done)::after,
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-current:not(.is-locked)::after {
-  background: linear-gradient(90deg, #b99a5f 0%, #b99a5f 24%, #cbd5e1 68%);
+  background: linear-gradient(90deg, #b99a5f 0%, #b99a5f 24%, #94a3b8 68%);
 }
 
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked {
-  opacity: 0.85;
+  opacity: 1;
   border-color: #cbd5e1;
-  background: #f8fafc;
-  color: #64748b;
+  background: #f1f5f9;
+  color: #475569;
+  box-shadow: none;
 }
 
 html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked > span:first-child {
-  border-color: #cbd5e1;
-  background: #e2e8f0;
+  border-color: #94a3b8;
+  background: #fff;
   color: #475569;
 }
 
