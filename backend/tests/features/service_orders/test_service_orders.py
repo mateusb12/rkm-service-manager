@@ -255,7 +255,9 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
     )
     assert source.status_code == 201
 
-    delivered = client.post(f"/service-orders/{source.json['id']}/delivery", headers=headers)
+    delivered = client.post(
+        f"/service-orders/{source.json['id']}/delivery", headers=headers, json={"warrantyDays": 90}
+    )
     assert delivered.status_code == 200
 
     created = client.post(
@@ -324,7 +326,7 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
 def test_warranty_starts_only_when_delivery_is_confirmed(service_orders_client):
     client = service_orders_client
     headers = login(client, "admin@rkm.com.br")
-    forged = {"deliveryConfirmedAt": "2020-01-01T00:00:00+00:00"}
+    forged = {"deliveryConfirmedAt": "2020-01-01T00:00:00+00:00", "warrantyDays": 3650}
     payload = {**order_payload("30998"), **forged}
     created = create_service_order_as_admin(client, payload)
     assert created.status_code == 201
@@ -345,8 +347,14 @@ def test_warranty_starts_only_when_delivery_is_confirmed(service_orders_client):
     assert undelivered.json["error"] == "delivery_confirmation_required"
 
     assert client.post(f"{url}/delivery", headers=login(client)).status_code == 403
-    delivered = client.post(f"{url}/delivery", headers=headers)
+    for invalid in ({}, {"warrantyDays": 45}):
+        rejected = client.post(f"{url}/delivery", headers=headers, json=invalid)
+        assert rejected.status_code == 400
+        assert rejected.json["error"] == "warranty_period_required"
+
+    delivered = client.post(f"{url}/delivery", headers=headers, json={"warrantyDays": 180})
     assert delivered.status_code == 200
+    assert delivered.json["warrantyDays"] == 180
     assert delivered.json["deliveryConfirmedBy"]["name"]
 
     repeated = client.post(f"{url}/delivery", headers=headers)
@@ -356,19 +364,29 @@ def test_warranty_starts_only_when_delivery_is_confirmed(service_orders_client):
     saved = client.put(url, headers=headers, json={**delivered.json, **forged})
     assert saved.status_code == 200
     assert saved.json["deliveryConfirmedAt"] == delivered.json["deliveryConfirmedAt"]
+    assert saved.json["warrantyDays"] == 180
 
-    with app.app_context():
-        database = auth_database.session()
-        try:
-            order = database.get(ServiceOrder, created.json["id"])
-            expired = datetime.now(timezone.utc) - timedelta(days=90)
-            order.payload = {**order.payload, "deliveryConfirmedAt": expired.isoformat()}
-            database.commit()
-        finally:
-            database.close()
-    ended = client.post(f"{url}/warranty", headers=headers, json=report)
+    def warranty_after(days, **overrides):
+        with app.app_context():
+            database = auth_database.session()
+            try:
+                order = database.get(ServiceOrder, created.json["id"])
+                delivered_at = datetime.now(timezone.utc) - timedelta(days=days)
+                payload = {**order.payload, "deliveryConfirmedAt": delivered_at.isoformat(), **overrides}
+                order.payload = {key: value for key, value in payload.items() if value is not None}
+                database.commit()
+            finally:
+                database.close()
+        return client.post(f"{url}/warranty", headers=headers, json=report)
+
+    assert warranty_after(179).status_code == 201
+    ended = warranty_after(180)
     assert ended.status_code == 409
     assert ended.json["error"] == "warranty_period_ended"
+    # Orders delivered before the period could be chosen keep 90 days.
+    assert warranty_after(89, warrantyDays=None).status_code == 201
+    assert client.get(url, headers=headers).json["warrantyDays"] == 90
+    assert warranty_after(90).status_code == 409
 
 
 def test_warranty_order_requires_customer_report(service_orders_client):
@@ -404,6 +422,7 @@ def test_stage_catalog_respects_role_permissions(service_orders_client):
     assert all(response.status_code == 200 for response in (admin, pcp, mechanic, commercial))
     assert mechanic.json != admin.json
     assert commercial.json != admin.json
+    assert [option["days"] for option in admin.json[-1]["warrantyOptions"]] == [90, 180, 365]
 
 
 def test_service_order_updates_without_changing_identity(service_orders_client):

@@ -347,23 +347,24 @@ export const ServiceOrderView = ({ user }) => {
     }
   };
 
-  const confirmDelivery = async () => {
+  const confirmDelivery = async (chosenWarrantyDays) => {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setError('');
     setSuccessMessage('');
     try {
-      const { deliveryConfirmedAt, deliveryConfirmedBy, updatedAt } = await confirmServiceEntryDelivery(form.id);
-      const delivery = { deliveryConfirmedAt, deliveryConfirmedBy, updatedAt };
+      const { deliveryConfirmedAt, deliveryConfirmedBy, warrantyDays, updatedAt } = await confirmServiceEntryDelivery(form.id, chosenWarrantyDays);
+      const delivery = { deliveryConfirmedAt, deliveryConfirmedBy, warrantyDays, updatedAt };
       setForm((previous) => ({ ...previous, ...delivery }));
       setEntries((current) => current.map((entry) => (entry.id === form.id ? { ...entry, ...delivery } : entry)));
-      setSuccessMessage('Entrega registrada. A garantia de 90 dias começou a contar.');
+      setSuccessMessage(`Entrega registrada. A garantia de ${warrantyDays} dias começou a contar.`);
       window.dispatchEvent(new Event('service-orders-changed'));
     } catch (deliveryError) {
       setError(
         {
           delivery_stage_required: 'A OS precisa estar na etapa Entrega para ser marcada como entregue.',
+          warranty_period_required: 'Escolha o prazo de garantia antes de marcar a OS como entregue.',
           delivery_already_confirmed: 'Esta OS já foi marcada como entregue. Reabra a OS para ver a garantia.',
           service_order_update_restricted: 'Seu cargo não pode marcar a OS como entregue.',
           permission_denied: 'Seu cargo não pode marcar a OS como entregue.',
@@ -802,8 +803,11 @@ export const ServiceOrderView = ({ user }) => {
           >
             {step === stages.length - 1 ? (
               <ServiceOrderDispatchStep
+                key={form.id}
                 deliveredAt={form.deliveryConfirmedAt}
                 deliveredByName={form.deliveryConfirmedBy?.name}
+                warrantyDays={form.warrantyDays}
+                warrantyOptions={currentStep.warrantyOptions}
                 serviceOrderId={form.id}
                 canConfirmDelivery={canEditCurrentStep && form.stage === 'entrega'}
                 saving={saving}

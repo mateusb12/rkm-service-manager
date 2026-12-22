@@ -3,7 +3,6 @@ import { CalendarDays, ShieldCheck, UserRound } from 'lucide-react';
 
 import { ServiceEntrySection } from './common';
 
-const WARRANTY_DAYS = 90;
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const ptBrMonth = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
 const ptBrMonthYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -97,6 +96,8 @@ const getWarrantyStatus = (daysRemaining) => {
 export const ServiceOrderDispatchStep = ({
   deliveredAt,
   deliveredByName,
+  warrantyDays,
+  warrantyOptions = [],
   serviceOrderId,
   canConfirmDelivery,
   saving,
@@ -105,24 +106,26 @@ export const ServiceOrderDispatchStep = ({
 }) => {
   const [customerReport, setCustomerReport] = useState('');
   const [creatingWarranty, setCreatingWarranty] = useState(false);
+  const [chosenWarrantyDays, setChosenWarrantyDays] = useState(null);
   const deliveryDate = deliveredAt ? new Date(deliveredAt) : null;
-  const validDeliveryDate = deliveryDate && Number.isFinite(deliveryDate.getTime());
-  const warrantyEnd = validDeliveryDate ? new Date(deliveryDate.getTime() + WARRANTY_DAYS * DAY_IN_MS) : null;
+  const validDeliveryDate = deliveryDate && Number.isFinite(deliveryDate.getTime()) && warrantyDays > 0;
+  const warrantyEnd = validDeliveryDate ? new Date(deliveryDate.getTime() + warrantyDays * DAY_IN_MS) : null;
   const now = new Date();
   const warrantyActive = validDeliveryDate && now < warrantyEnd;
   const daysRemaining = warrantyActive ? Math.ceil((warrantyEnd - now) / DAY_IN_MS) : 0;
-  const elapsedDays = WARRANTY_DAYS - daysRemaining;
+  const elapsedDays = warrantyDays - daysRemaining;
   const status = getWarrantyStatus(daysRemaining);
   const progress = validDeliveryDate
     ? clampPercent(((now.getTime() - deliveryDate.getTime()) / (warrantyEnd.getTime() - deliveryDate.getTime())) * 100)
     : 0;
   const months = validDeliveryDate ? getWarrantyMonths(deliveryDate, warrantyEnd) : [];
   const calendarMonths = validDeliveryDate ? getWarrantyCalendarMonths(deliveryDate, warrantyEnd, now) : [];
-  const ticks = Array.from({ length: WARRANTY_DAYS + 1 }, (_, day) => ({
+  // Daily marks only fit the 90-day bar; longer periods keep the weekly ones.
+  const ticks = Array.from({ length: warrantyDays + 1 }, (_, day) => ({
     day,
-    major: day % 7 === 0 || day === WARRANTY_DAYS,
-    position: (day / WARRANTY_DAYS) * 100,
-  }));
+    major: day % 7 === 0 || day === warrantyDays,
+    position: (day / warrantyDays) * 100,
+  })).filter((tick) => tick.major || warrantyDays <= 90);
   const todayPosition = clampPercent(progress);
   const warrantyActionDisabled = !customerReport.trim() || !warrantyActive || !serviceOrderId || !onCreateWarranty || creatingWarranty;
 
@@ -138,10 +141,30 @@ export const ServiceOrderDispatchStep = ({
 
   if (!deliveredAt)
     return (
-      <ServiceEntrySection title="Entrega" description="A garantia de 90 dias começa a contar quando a OS for marcada como entregue.">
+      <ServiceEntrySection title="Entrega" description="Escolha o prazo de garantia. Ele começa a contar quando a OS for marcada como entregue.">
         {canConfirmDelivery ? (
           <div className="md:col-span-3 service-entry-warranty-card is-active">
-            <button type="button" className="service-entry-warranty-action" disabled={saving || !serviceOrderId} onClick={onConfirmDelivery}>
+            <div className="service-entry-warranty-options" role="group" aria-label="Prazo de garantia">
+              {warrantyOptions.map(({ days, label }) => (
+                <button
+                  key={days}
+                  type="button"
+                  className="service-entry-warranty-action"
+                  aria-pressed={chosenWarrantyDays === days}
+                  disabled={saving}
+                  onClick={() => setChosenWarrantyDays(days)}
+                >
+                  <ShieldCheck size={22} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="service-entry-warranty-action"
+              disabled={saving || !serviceOrderId || !chosenWarrantyDays}
+              onClick={() => onConfirmDelivery(chosenWarrantyDays)}
+            >
               <span className="service-entry-warranty-action-image" aria-hidden="true">
                 <img src="/assets/entrega-finalizada.png" alt="" />
               </span>
@@ -158,7 +181,7 @@ export const ServiceOrderDispatchStep = ({
     );
 
   return (
-    <ServiceEntrySection title="Garantia" description="Acompanhe os 90 dias de garantia a partir da entrega ao cliente.">
+    <ServiceEntrySection title="Garantia" description={`Acompanhe os ${warrantyDays} dias de garantia a partir da entrega ao cliente.`}>
       {validDeliveryDate ? (
         <div className={`md:col-span-3 service-entry-warranty-card is-${status.tone}`}>
           <header className="service-entry-warranty-header">
@@ -178,7 +201,7 @@ export const ServiceOrderDispatchStep = ({
                 <strong>{daysRemaining}</strong>
                 <span>{daysRemaining === 1 ? 'dia restante' : 'dias restantes'}</span>
               </div>
-              <small>De {WARRANTY_DAYS} dias de garantia</small>
+              <small>De {warrantyDays} dias de garantia</small>
             </div>
             <div className="service-entry-warranty-expiry">
               <span>Válida até</span>
@@ -301,14 +324,14 @@ export const ServiceOrderDispatchStep = ({
               Registrada por {deliveredByName || 'Usuário'}
             </span>
             <span>
-              {elapsedDays} de {WARRANTY_DAYS} dias decorridos
+              {elapsedDays} de {warrantyDays} dias decorridos
             </span>
           </footer>
         </div>
       ) : (
         <div className="md:col-span-3 service-entry-warranty-empty">
           <CalendarDays size={20} />
-          <span>Não foi possível exibir a garantia porque a data de entrega é inválida.</span>
+          <span>Não foi possível exibir a garantia porque a data de entrega ou o prazo é inválido.</span>
         </div>
       )}
     </ServiceEntrySection>

@@ -149,6 +149,8 @@ def confirm_order_delivery(order_id: str):
     role = authorization_role(g.current_user.role)
     if not can_edit_service_order_stage(role, ServiceOrderStage.ENTREGA):
         return jsonify({"error": "service_order_update_restricted"}), 403
+    request_payload = request.get_json(silent=True)
+    warranty_days = request_payload.get("warrantyDays") if isinstance(request_payload, dict) else None
     database = session()
     try:
         order = database.query(ServiceOrder).filter_by(
@@ -157,9 +159,10 @@ def confirm_order_delivery(order_id: str):
         if not order:
             return jsonify({"error": "service_order_not_found"}), 404
         try:
-            confirm_delivery(order, g.current_user)
+            confirm_delivery(order, g.current_user, warranty_days)
         except DeliveryError as error:
-            return jsonify({"error": error.code}), 409
+            status_code = 400 if error.code == "warranty_period_required" else 409
+            return jsonify({"error": error.code}), status_code
         database.commit()
         return jsonify(serialize_service_order(order, role))
     finally:

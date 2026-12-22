@@ -10,7 +10,7 @@ from .disassembly import DIMENSIONS, normalize_disassembly_checklist
 from .repair import repair_items_completed
 from ..file_storage.model import serialize_file
 from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
-from .service import DELIVERY_FIELDS
+from .service import DEFAULT_WARRANTY_DAYS, DELIVERY_FIELDS, WARRANTY_OPTIONS
 from .stages import SERVICE_ORDER_STAGES, STAGE_LABELS, STAGE_STATUSES, ServiceOrderStage
 
 
@@ -26,6 +26,7 @@ def serialize_service_order_stage_catalog(role: str) -> list[dict[str, Any]]:
             "status": STAGE_STATUSES[stage],
             "position": position,
             **service_order_stage_capabilities(role, stage),
+            **({"warrantyOptions": WARRANTY_OPTIONS} if stage == ServiceOrderStage.ENTREGA else {}),
         }
         for position, stage in enumerate(SERVICE_ORDER_STAGES, start=1)
     ]
@@ -58,6 +59,8 @@ def _build_service_order_payload(order: ServiceOrder) -> dict[str, Any]:
     payload["invoiceFile"] = serialize_file(order.invoice_file) if order.invoice_file else None
     if order.arrival_method:
         payload["arrivalMethod"] = order.arrival_method.value
+    if payload.get("deliveryConfirmedAt"):
+        payload.setdefault("warrantyDays", DEFAULT_WARRANTY_DAYS)
     return payload
 
 

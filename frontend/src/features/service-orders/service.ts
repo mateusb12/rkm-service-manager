@@ -122,8 +122,11 @@ export const getServiceEntry = async (id) => {
   return response.json();
 };
 
-export const confirmServiceEntryDelivery = async (id) => {
-  const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/delivery`, { method: 'POST' });
+export const confirmServiceEntryDelivery = async (id, warrantyDays) => {
+  const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/delivery`, {
+    method: 'POST',
+    body: JSON.stringify({ warrantyDays }),
+  });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error || 'delivery_confirmation_failed');

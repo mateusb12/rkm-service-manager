@@ -3037,6 +3037,7 @@ html.dark .service-entry-warranty-card.is-urgent {
   font-weight: 650;
 }
 .service-entry-warranty-calendar-day {
+  isolation: isolate;
   color: var(--zenit-color-text);
 }
 .service-entry-warranty-calendar-day.is-outside {
@@ -3046,13 +3047,18 @@ html.dark .service-entry-warranty-card.is-urgent {
 .service-entry-warranty-calendar-day.is-elapsed::before,
 .service-entry-warranty-calendar-day.is-remaining::before {
   position: absolute;
-  z-index: 0;
+  z-index: -1;
   inset: 3px -1px;
   content: '';
   background: rgba(100, 116, 139, 0.2);
 }
 .service-entry-warranty-calendar-day.is-remaining::before {
   background: var(--warranty-soft);
+}
+.service-entry-warranty-calendar-day.is-start,
+.service-entry-warranty-calendar-day.is-end {
+  color: var(--zenit-color-surface);
+  font-weight: 700;
 }
 .service-entry-warranty-calendar-day.is-start::before,
 .service-entry-warranty-calendar-day.is-end::before {
@@ -3193,6 +3199,23 @@ html.dark .service-entry-warranty-card.is-urgent {
 .service-entry-warranty-action:focus-visible {
   outline: 2px solid var(--warranty-accent);
   outline-offset: 3px;
+}
+.service-entry-warranty-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.service-entry-warranty-options .service-entry-warranty-action {
+  height: 96px;
+  font-size: var(--font-base);
+}
+.service-entry-warranty-options .service-entry-warranty-action:not([aria-pressed='true']):not(:disabled) {
+  border-color: var(--zenit-color-border);
+  color: var(--zenit-color-text);
+}
+.service-entry-warranty-options .service-entry-warranty-action[aria-pressed='true'] {
+  background: var(--warranty-soft);
+  box-shadow: inset 0 0 0 2px var(--warranty-accent);
 }
 .service-entry-warranty-action-image {
   display: flex;

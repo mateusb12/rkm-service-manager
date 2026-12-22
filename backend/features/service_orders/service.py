@@ -27,7 +27,15 @@ _WARRANTY_COPY_FIELDS = (
 
 
 # Written only by confirm_delivery; client payloads can never set or change them.
-DELIVERY_FIELDS = ("deliveryConfirmedAt", "deliveryConfirmedBy")
+DELIVERY_FIELDS = ("deliveryConfirmedAt", "deliveryConfirmedBy", "warrantyDays")
+# Single source for the warranty periods; the stage catalog sends them to the frontend.
+WARRANTY_OPTIONS = (
+    {"days": 90, "label": "3 meses"},
+    {"days": 180, "label": "6 meses"},
+    {"days": 365, "label": "1 ano"},
+)
+# Orders delivered before the period could be chosen have no warrantyDays.
+DEFAULT_WARRANTY_DAYS = 90
 
 
 class DeliveryError(Exception):
@@ -172,18 +180,21 @@ def _build_warranty_payload(
     return payload
 
 
-def confirm_delivery(order: ServiceOrder, user) -> None:
-    """Record the customer delivery once; the warranty period starts here."""
+def confirm_delivery(order: ServiceOrder, user, warranty_days) -> None:
+    """Record the customer delivery once; the chosen warranty period starts here."""
     if order.stage != "entrega":
         raise DeliveryError("delivery_stage_required")
     if (order.payload or {}).get("deliveryConfirmedAt"):
         raise DeliveryError("delivery_already_confirmed")
+    if warranty_days not in [option["days"] for option in WARRANTY_OPTIONS]:
+        raise DeliveryError("warranty_period_required")
     now = datetime.now(timezone.utc)
     order.updated_at = now
     order.payload = {
         **(order.payload or {}),
         "deliveryConfirmedAt": now.isoformat(),
         "deliveryConfirmedBy": {"id": user.id, "name": user.name},
+        "warrantyDays": warranty_days,
         "updatedAt": now.isoformat(),
     }
 
@@ -204,7 +215,8 @@ def create_warranty_service_order(
     if not delivered_at:
         raise WarrantyOrderError("delivery_confirmation_required")
     now = datetime.now(timezone.utc)
-    if now >= datetime.fromisoformat(delivered_at) + timedelta(days=90):
+    warranty_days = source.payload.get("warrantyDays", DEFAULT_WARRANTY_DAYS)
+    if now >= datetime.fromisoformat(delivered_at) + timedelta(days=warranty_days):
         raise WarrantyOrderError("warranty_period_ended")
 
     for _ in range(_WARRANTY_RETRY_LIMIT):
