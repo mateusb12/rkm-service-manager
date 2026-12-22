@@ -7,7 +7,7 @@ from features.auth.model import User
 from features.auth.repository import auth_database
 from features.clients.model import Client
 from features.file_storage.model import File
-from features.service_orders.model import ServiceOrder, ServiceOrderStageChange
+from features.service_orders.model import ServiceOrder
 
 
 @pytest.fixture
@@ -255,23 +255,8 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
     )
     assert source.status_code == 201
 
-    with app.app_context():
-        database = auth_database.session()
-        try:
-            database.add(
-                ServiceOrderStageChange(
-                    id="warranty-source-delivery",
-                    service_order_id=source.json["id"],
-                    from_stage="reparo",
-                    to_stage="entrega",
-                    changed_at=datetime.now(timezone.utc) - timedelta(days=2),
-                    changed_by_id="u1",
-                    changed_by_name="Admin RKM",
-                )
-            )
-            database.commit()
-        finally:
-            database.close()
+    delivered = client.post(f"/service-orders/{source.json['id']}/delivery", headers=headers)
+    assert delivered.status_code == 200
 
     created = client.post(
         f"/service-orders/{source.json['id']}/warranty",
@@ -334,6 +319,56 @@ def test_warranty_order_copies_intake_and_identity_and_resets_later_stages(servi
     assert warranty["workPerformed"] == ""
     assert warranty["testResult"] == ""
     assert warranty["qualityApproved"] is False
+
+
+def test_warranty_starts_only_when_delivery_is_confirmed(service_orders_client):
+    client = service_orders_client
+    headers = login(client, "admin@rkm.com.br")
+    forged = {"deliveryConfirmedAt": "2020-01-01T00:00:00+00:00"}
+    payload = {**order_payload("30998"), **forged}
+    created = create_service_order_as_admin(client, payload)
+    assert created.status_code == 201
+    assert "deliveryConfirmedAt" not in created.json
+    url = f"/service-orders/{created.json['id']}"
+
+    early = client.post(f"{url}/delivery", headers=headers)
+    assert early.status_code == 409
+    assert early.json["error"] == "delivery_stage_required"
+
+    moved = client.put(url, headers=headers, json={**payload, "stage": "entrega", "status": "Em entrega"})
+    assert moved.status_code == 200
+    assert "deliveryConfirmedAt" not in moved.json
+
+    report = {"customerReport": "Vazamento"}
+    undelivered = client.post(f"{url}/warranty", headers=headers, json=report)
+    assert undelivered.status_code == 409
+    assert undelivered.json["error"] == "delivery_confirmation_required"
+
+    assert client.post(f"{url}/delivery", headers=login(client)).status_code == 403
+    delivered = client.post(f"{url}/delivery", headers=headers)
+    assert delivered.status_code == 200
+    assert delivered.json["deliveryConfirmedBy"]["name"]
+
+    repeated = client.post(f"{url}/delivery", headers=headers)
+    assert repeated.status_code == 409
+    assert repeated.json["error"] == "delivery_already_confirmed"
+
+    saved = client.put(url, headers=headers, json={**delivered.json, **forged})
+    assert saved.status_code == 200
+    assert saved.json["deliveryConfirmedAt"] == delivered.json["deliveryConfirmedAt"]
+
+    with app.app_context():
+        database = auth_database.session()
+        try:
+            order = database.get(ServiceOrder, created.json["id"])
+            expired = datetime.now(timezone.utc) - timedelta(days=90)
+            order.payload = {**order.payload, "deliveryConfirmedAt": expired.isoformat()}
+            database.commit()
+        finally:
+            database.close()
+    ended = client.post(f"{url}/warranty", headers=headers, json=report)
+    assert ended.status_code == 409
+    assert ended.json["error"] == "warranty_period_ended"
 
 
 def test_warranty_order_requires_customer_report(service_orders_client):

@@ -94,10 +94,18 @@ const getWarrantyStatus = (daysRemaining) => {
   return { label: 'Garantia vigente', tone: 'active' };
 };
 
-export const ServiceOrderDispatchStep = ({ deliveryTransition, serviceOrderId, onCreateWarranty }) => {
+export const ServiceOrderDispatchStep = ({
+  deliveredAt,
+  deliveredByName,
+  serviceOrderId,
+  canConfirmDelivery,
+  saving,
+  onConfirmDelivery,
+  onCreateWarranty,
+}) => {
   const [customerReport, setCustomerReport] = useState('');
   const [creatingWarranty, setCreatingWarranty] = useState(false);
-  const deliveryDate = deliveryTransition ? new Date(deliveryTransition.changedAt) : null;
+  const deliveryDate = deliveredAt ? new Date(deliveredAt) : null;
   const validDeliveryDate = deliveryDate && Number.isFinite(deliveryDate.getTime());
   const warrantyEnd = validDeliveryDate ? new Date(deliveryDate.getTime() + WARRANTY_DAYS * DAY_IN_MS) : null;
   const now = new Date();
@@ -128,8 +136,29 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition, serviceOrderId, o
     }
   };
 
+  if (!deliveredAt)
+    return (
+      <ServiceEntrySection title="Entrega" description="A garantia de 90 dias começa a contar quando a OS for marcada como entregue.">
+        {canConfirmDelivery ? (
+          <div className="md:col-span-3 service-entry-warranty-card is-active">
+            <button type="button" className="service-entry-warranty-action" disabled={saving || !serviceOrderId} onClick={onConfirmDelivery}>
+              <span className="service-entry-warranty-action-image" aria-hidden="true">
+                <img src="/assets/entrega-finalizada.png" alt="" />
+              </span>
+              <span>{saving ? 'Registrando entrega…' : 'Marcar como entregue'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="md:col-span-3 service-entry-warranty-empty">
+            <CalendarDays size={20} />
+            <span>Esta OS ainda não foi marcada como entregue.</span>
+          </div>
+        )}
+      </ServiceEntrySection>
+    );
+
   return (
-    <ServiceEntrySection title="Garantia" description="Acompanhe os 90 dias de garantia a partir da entrada da OS em Entrega.">
+    <ServiceEntrySection title="Garantia" description="Acompanhe os 90 dias de garantia a partir da entrega ao cliente.">
       {validDeliveryDate ? (
         <div className={`md:col-span-3 service-entry-warranty-card is-${status.tone}`}>
           <header className="service-entry-warranty-header">
@@ -269,7 +298,7 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition, serviceOrderId, o
           <footer className="service-entry-warranty-footer">
             <span>
               <UserRound size={15} />
-              Registrada por {deliveryTransition.changedBy?.name || 'Usuário'}
+              Registrada por {deliveredByName || 'Usuário'}
             </span>
             <span>
               {elapsedDays} de {WARRANTY_DAYS} dias decorridos
@@ -279,11 +308,7 @@ export const ServiceOrderDispatchStep = ({ deliveryTransition, serviceOrderId, o
       ) : (
         <div className="md:col-span-3 service-entry-warranty-empty">
           <CalendarDays size={20} />
-          <span>
-            {deliveryTransition
-              ? 'Não foi possível exibir a garantia porque a data de entrega é inválida.'
-              : 'O período de garantia será exibido quando a OS entrar na etapa Entrega.'}
-          </span>
+          <span>Não foi possível exibir a garantia porque a data de entrega é inválida.</span>
         </div>
       )}
     </ServiceEntrySection>

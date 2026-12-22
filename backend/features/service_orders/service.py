@@ -26,6 +26,18 @@ _WARRANTY_COPY_FIELDS = (
 )
 
 
+# Written only by confirm_delivery; client payloads can never set or change them.
+DELIVERY_FIELDS = ("deliveryConfirmedAt", "deliveryConfirmedBy")
+
+
+class DeliveryError(Exception):
+    """The delivery could not be confirmed under the current order state."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
 class WarrantyOrderError(Exception):
     """A warranty clone could not be created under the current order state."""
 
@@ -160,6 +172,22 @@ def _build_warranty_payload(
     return payload
 
 
+def confirm_delivery(order: ServiceOrder, user) -> None:
+    """Record the customer delivery once; the warranty period starts here."""
+    if order.stage != "entrega":
+        raise DeliveryError("delivery_stage_required")
+    if (order.payload or {}).get("deliveryConfirmedAt"):
+        raise DeliveryError("delivery_already_confirmed")
+    now = datetime.now(timezone.utc)
+    order.updated_at = now
+    order.payload = {
+        **(order.payload or {}),
+        "deliveryConfirmedAt": now.isoformat(),
+        "deliveryConfirmedBy": {"id": user.id, "name": user.name},
+        "updatedAt": now.isoformat(),
+    }
+
+
 def create_warranty_service_order(
     database: Session,
     source: ServiceOrder,
@@ -172,17 +200,11 @@ def create_warranty_service_order(
     if source.stage != "entrega":
         raise WarrantyOrderError("warranty_stage_required")
 
-    delivery_transition = next(
-        (change for change in reversed(source.stage_changes) if change.to_stage == "entrega"),
-        None,
-    )
-    if not delivery_transition:
-        raise WarrantyOrderError("warranty_period_unavailable")
-    delivery_at = delivery_transition.changed_at
-    if delivery_at.tzinfo is None:
-        delivery_at = delivery_at.replace(tzinfo=timezone.utc)
+    delivered_at = (source.payload or {}).get("deliveryConfirmedAt")
+    if not delivered_at:
+        raise WarrantyOrderError("delivery_confirmation_required")
     now = datetime.now(timezone.utc)
-    if now >= delivery_at.astimezone(timezone.utc) + timedelta(days=90):
+    if now >= datetime.fromisoformat(delivered_at) + timedelta(days=90):
         raise WarrantyOrderError("warranty_period_ended")
 
     for _ in range(_WARRANTY_RETRY_LIMIT):

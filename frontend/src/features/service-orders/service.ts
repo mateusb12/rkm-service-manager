@@ -122,6 +122,17 @@ export const getServiceEntry = async (id) => {
   return response.json();
 };
 
+export const confirmServiceEntryDelivery = async (id) => {
+  const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/delivery`, { method: 'POST' });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'delivery_confirmation_failed');
+  }
+  const deliveredEntry = await response.json();
+  serviceEntriesCache.invalidate();
+  return deliveredEntry;
+};
+
 export const createWarrantyServiceEntry = async (id, customerReport) => {
   const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/warranty`, {
     method: 'POST',
@@ -134,17 +145,6 @@ export const createWarrantyServiceEntry = async (id, customerReport) => {
   const createdEntry = await response.json();
   serviceEntriesCache.invalidate();
   return createdEntry;
-};
-
-export const getServiceOrderStageHistory = async (id) => {
-  try {
-    const response = await apiRequest(`/service-orders/${encodeURIComponent(id)}/stage-history`);
-    if (!response.ok) return [];
-    const parsed = await response.json();
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 };
 
 export const saveServiceEntry = async (entry, update = Boolean(entry.id)) => {

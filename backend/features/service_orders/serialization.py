@@ -10,6 +10,7 @@ from .disassembly import DIMENSIONS, normalize_disassembly_checklist
 from .repair import repair_items_completed
 from ..file_storage.model import serialize_file
 from .policy import ServiceOrderSection, service_order_stage_capabilities, visible_sections
+from .service import DELIVERY_FIELDS
 from .stages import SERVICE_ORDER_STAGES, STAGE_LABELS, STAGE_STATUSES, ServiceOrderStage
 
 
@@ -105,7 +106,7 @@ SECTION_SERIALIZERS: dict[ServiceOrderSection, Callable[[dict[str, Any]], dict[s
         ),
         "execution",
     ),
-    ServiceOrderSection.ENTREGA: lambda _payload: {},
+    ServiceOrderSection.ENTREGA: lambda payload: _section(payload, DELIVERY_FIELDS),
 }
 
 

@@ -20,12 +20,12 @@ import {
 import {
   getCachedServiceEntries,
   getCachedServiceEntryStages,
+  confirmServiceEntryDelivery,
   createWarrantyServiceEntry,
   getServiceEntry,
   loadServiceEntries,
   loadServiceEntryStages,
   saveServiceEntry,
-  getServiceOrderStageHistory,
 } from './service';
 import { deleteServiceEntryPhoto } from './photo-storage';
 import { getMissingServiceEntryFields } from './validation';
@@ -97,7 +97,6 @@ export const ServiceOrderView = ({ user }) => {
   const [searchParams] = useSearchParams();
   const requestedOrderNumber = searchParams.get('order');
   const [form, setForm] = useState(() => ({ ...createEmptyServiceEntry(), orderNumber: '' }));
-  const [stageHistory, setStageHistory] = useState([]);
   const [invoiceFileIsExisting, setInvoiceFileIsExisting] = useState(false);
   const [entries, setEntries] = useState(() => getCachedServiceEntries() || []);
   const [stages, setStages] = useState(() => getCachedServiceEntryStages() || SERVICE_ENTRY_DEFAULT_STAGES);
@@ -171,7 +170,6 @@ export const ServiceOrderView = ({ user }) => {
   const reset = () => {
     orderNumberEditedRef.current = false;
     setForm({ ...createEmptyServiceEntry(), orderNumber: getNextOrderNumber(entries) });
-    setStageHistory([]);
     setInvoiceFileIsExisting(false);
     setStep(0);
     setError('');
@@ -179,7 +177,6 @@ export const ServiceOrderView = ({ user }) => {
 
   const fillDemo = () => {
     setForm(createDemoServiceEntry());
-    setStageHistory([]);
     setStep(0);
     setError('');
   };
@@ -268,9 +265,6 @@ export const ServiceOrderView = ({ user }) => {
       }
       const next = [persistedEntry, ...entries.filter((item) => item.id !== normalizedId)];
       setEntries(next);
-      if (persistedEntry.stage !== form.stage) {
-        setStageHistory(await getServiceOrderStageHistory(normalizedId));
-      }
       if (!optimistic) {
         setForm((previous) => {
           const budgetChangedWhileSaving = getBudgetSnapshot(previous) !== getBudgetSnapshot(entry);
@@ -353,6 +347,34 @@ export const ServiceOrderView = ({ user }) => {
     }
   };
 
+  const confirmDelivery = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    setSuccessMessage('');
+    try {
+      const { deliveryConfirmedAt, deliveryConfirmedBy, updatedAt } = await confirmServiceEntryDelivery(form.id);
+      const delivery = { deliveryConfirmedAt, deliveryConfirmedBy, updatedAt };
+      setForm((previous) => ({ ...previous, ...delivery }));
+      setEntries((current) => current.map((entry) => (entry.id === form.id ? { ...entry, ...delivery } : entry)));
+      setSuccessMessage('Entrega registrada. A garantia de 90 dias começou a contar.');
+      window.dispatchEvent(new Event('service-orders-changed'));
+    } catch (deliveryError) {
+      setError(
+        {
+          delivery_stage_required: 'A OS precisa estar na etapa Entrega para ser marcada como entregue.',
+          delivery_already_confirmed: 'Esta OS já foi marcada como entregue. Reabra a OS para ver a garantia.',
+          service_order_update_restricted: 'Seu cargo não pode marcar a OS como entregue.',
+          permission_denied: 'Seu cargo não pode marcar a OS como entregue.',
+        }[deliveryError.message] || 'Não foi possível registrar a entrega. Tente novamente.',
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const createWarrantyOrder = async (customerReport) => {
     setError('');
     setSuccessMessage('');
@@ -367,7 +389,7 @@ export const ServiceOrderView = ({ user }) => {
         {
           warranty_report_required: 'Informe o motivo do acionamento da garantia.',
           warranty_stage_required: 'Esta OS não está mais na etapa Entrega.',
-          warranty_period_unavailable: 'Não foi possível localizar o início do período de garantia.',
+          delivery_confirmation_required: 'Marque a OS como entregue antes de acionar a garantia.',
           warranty_period_ended: 'O período de garantia desta OS já terminou.',
           service_order_number_conflict: 'Não foi possível reservar um número para a nova OS. Tente novamente.',
           permission_denied: 'Você não tem permissão para acionar a garantia desta OS.',
@@ -506,8 +528,7 @@ export const ServiceOrderView = ({ user }) => {
       setError('');
       setOpeningOrderId(entry.id);
       try {
-        const [detail, history] = await Promise.all([getServiceEntry(entry.id), getServiceOrderStageHistory(entry.id)]);
-        setStageHistory(history);
+        const detail = await getServiceEntry(entry.id);
         setInvoiceFileIsExisting(false);
         const emptyEntry = createEmptyServiceEntry();
 
@@ -553,7 +574,6 @@ export const ServiceOrderView = ({ user }) => {
   }, [requestedOrderNumber, loadingEntries, entries, openEntry]);
 
   const currentStep = stages[step] || { label: '', status: '' };
-  const deliveryTransition = [...stageHistory].reverse().find((change) => change.toStage === 'entrega');
   const canEditCurrentStep = currentStep.canEdit !== false;
   const currentStepReadiness = getReadiness(getMissingServiceEntryFields(form, currentStep.id));
   const currentStepMissingFields = currentStepReadiness.blockers;
@@ -781,7 +801,15 @@ export const ServiceOrderView = ({ user }) => {
             }}
           >
             {step === stages.length - 1 ? (
-              <ServiceOrderDispatchStep deliveryTransition={deliveryTransition} serviceOrderId={form.id} onCreateWarranty={createWarrantyOrder} />
+              <ServiceOrderDispatchStep
+                deliveredAt={form.deliveryConfirmedAt}
+                deliveredByName={form.deliveryConfirmedBy?.name}
+                serviceOrderId={form.id}
+                canConfirmDelivery={canEditCurrentStep && form.stage === 'entrega'}
+                saving={saving}
+                onConfirmDelivery={confirmDelivery}
+                onCreateWarranty={createWarrantyOrder}
+              />
             ) : step === budgetStepIndex && currentStep.canView !== false ? (
               <ServiceOrderBudgetStep
                 form={form}

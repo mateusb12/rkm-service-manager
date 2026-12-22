@@ -27,15 +27,22 @@ try:
 except ImportError:
     from features.clients.repository import find_client
     from features.file_storage.repository import find_record_by_id
-from .policy import can_create_service_order
+from .policy import can_create_service_order, can_edit_service_order_stage
 from .repository import find_service_order, list_service_orders
 from .schema import ServiceOrderInputSchema, normalize_order_number
-from .service import WarrantyOrderError, create_service_order, create_warranty_service_order
+from .service import (
+    DELIVERY_FIELDS,
+    DeliveryError,
+    WarrantyOrderError,
+    confirm_delivery,
+    create_service_order,
+    create_warranty_service_order,
+)
 from .serialization import (
     serialize_service_order,
     serialize_service_order_stage_catalog,
 )
-from .stages import parse_stage
+from .stages import ServiceOrderStage, parse_stage
 
 
 SERVICE_ORDERS_BLUEPRINT = Blueprint(
@@ -79,6 +86,8 @@ def _validated_payload():
     normalized.pop("invoiceFile", None)
     normalized.pop("client", None)
     normalized.pop("arrivalMethod", None)
+    for field in DELIVERY_FIELDS:
+        normalized.pop(field, None)
     normalized = normalize_disassembly_checklist(normalized)
     return normalized, data["clientId"], data.get("invoiceFileId"), None
 
@@ -130,6 +139,29 @@ def get_order_stage_history(order_id: str):
             }
             for change in order.stage_changes
         ])
+    finally:
+        database.close()
+
+
+@SERVICE_ORDERS_BLUEPRINT.post("/<order_id>/delivery")
+@require_one_of_permissions("service.edit_assigned", "service.update_initial", "service.budget.update")
+def confirm_order_delivery(order_id: str):
+    role = authorization_role(g.current_user.role)
+    if not can_edit_service_order_stage(role, ServiceOrderStage.ENTREGA):
+        return jsonify({"error": "service_order_update_restricted"}), 403
+    database = session()
+    try:
+        order = database.query(ServiceOrder).filter_by(
+            id=normalize_order_number(order_id)
+        ).with_for_update().one_or_none()
+        if not order:
+            return jsonify({"error": "service_order_not_found"}), 404
+        try:
+            confirm_delivery(order, g.current_user)
+        except DeliveryError as error:
+            return jsonify({"error": error.code}), 409
+        database.commit()
+        return jsonify(serialize_service_order(order, role))
     finally:
         database.close()
 
@@ -242,7 +274,10 @@ def update_order(order_id: str):
         if workflow.error:
             status_code = 403 if workflow.error == "service_order_update_restricted" else 409
             return jsonify({"error": workflow.error}), status_code
-        payload = workflow.payload
+        payload = {
+            **workflow.payload,
+            **{field: order.payload[field] for field in DELIVERY_FIELDS if field in order.payload},
+        }
         previous_stage = order.stage
         stage_changed = workflow.stage.value != previous_stage
         order.status = payload.get("status", order.status)
