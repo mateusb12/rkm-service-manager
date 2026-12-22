@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileDown } from 'lucide-react';
 
-import { getDisassemblySolutionLines, isCylinderOrderType, normalizeOrderNumber } from './model';
+import { getBudgetLineSolution, getManualBudgetItem, isCylinderOrderType, normalizeOrderNumber } from './model';
 import { formatDateLabel, formatLongDateTimeBR, parseStoredDateTime } from '../../shared/utils/date';
 import { formatPriceCents } from '../../utils/currency';
 import { getFilePreviewUrl } from '../files/service';
@@ -19,21 +19,21 @@ const dateTime = (value) => {
 
 const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
   const orderNumber = normalizeOrderNumber(form.orderNumber);
-  const budgetCells = (row) =>
+  const budgetCells = (row, solution) =>
     row?.budgetItem
-      ? `<td>${esc(row.budgetItem)}</td><td class="num">${show(row.budgetQuantity, row.budgetUnit ? ' ' + esc(row.budgetUnit) : '')}</td>
+      ? `<td class="num">${show(row.budgetQuantity, row.budgetUnit ? ' ' + esc(row.budgetUnit) : '')}</td><td>${esc(row.budgetItem)}</td>
         <td class="num">${formatPriceCents(row.budgetUnitPriceCents || 0)}</td><td class="num">${formatPriceCents(row.subtotalCents)}</td><td class="center">${row.stockReceived ? 'Sim' : 'Não'}</td>`
-      : '<td>—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="center">Não</td>';
+      : // No item chosen yet: show what the disassembly asked for, still without a price.
+        `<td class="num">${show(row?.budgetQuantity)}</td><td>${solution !== '—' ? show(getManualBudgetItem(solution).budgetItem) : '—'}</td><td class="num">—</td><td class="num">—</td><td class="center">${solution !== '—' || row?.budgetQuantity ? 'Não' : '—'}</td>`;
 
   const checklistRows = (form.disassemblyChecklist || [])
     .map((item) => {
       const lines = rows.filter((row) => row.component === item.component);
-      const solutions = getDisassemblySolutionLines(item);
-      const rowCount = Math.max(lines.length, solutions.length, 1);
+      const rowCount = Math.max(lines.length, 1);
       const span = rowCount > 1 ? ` rowspan="${rowCount}"` : '';
       return Array.from({ length: rowCount }, (_, index) => {
         const leadingCells = index === 0 ? `<td${span}>${esc(item.component)}</td><td${span}>${show(item.status)}</td>` : '';
-        return `<tr>${leadingCells}<td class="notes">${show(solutions[index])}</td>${budgetCells(lines[index])}</tr>`;
+        return `<tr>${leadingCells}${budgetCells(lines[index], lines[index] ? getBudgetLineSolution(item, lines[index]) : '—')}</tr>`;
       }).join('');
     })
     .join('');
@@ -98,8 +98,8 @@ const buildReportHtml = ({ form, rows, totalCents, entryPhotos = [] }) => {
     </dl>
     ${
       checklistRows
-        ? `<table style="margin:8px 0"><thead><tr><th>Parte</th><th>Situação</th><th style="width:24%">Componente/Serviço</th><th style="width:22%">Item</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
-      <tbody>${checklistRows}</tbody><tfoot><tr><th colspan="7" class="num">Total do orçamento</th><th class="num">${formatPriceCents(totalCents)}</th></tr></tfoot></table>`
+        ? `<table style="width:auto;max-width:100%;margin:8px 0"><thead><tr><th>Parte</th><th>Situação</th><th class="num">Quantidade</th><th>Item</th><th class="num">Valor unitário</th><th class="num">Subtotal</th><th class="center">Estoque</th></tr></thead>
+      <tbody>${checklistRows}</tbody><tfoot><tr><th colspan="6" class="num">Total do orçamento</th><th class="num">${formatPriceCents(totalCents)}</th></tr></tfoot></table>`
         : '<p class="muted">Nenhum componente avaliado.</p>'
     }
     <dl><div style="grid-column: 1 / -1"><dt>Observações da desmontagem</dt><dd class="notes">${show(form.disassemblyNotes)}</dd></div></dl>

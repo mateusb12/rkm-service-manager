@@ -1130,14 +1130,15 @@ def test_repair_locks_server_timestamps_and_budget_after_start(service_orders_cl
     assert rejected.json["error"] == "repair_budget_locked"
 
 
-def test_seal_repair_advances_after_every_budget_line_is_completed(service_orders_client):
+@pytest.mark.parametrize(("component", "number"), [("Vedação", "31003"), ("Haste", "31013")])
+def test_repair_advances_after_every_budget_line_is_completed(service_orders_client, component, number):
     client = service_orders_client
     mechanic = login(client)
     order = _repair_order(
         client,
-        "31003",
+        number,
         {
-            "component": "Vedação",
+            "component": component,
             "status": "Não conforme",
             "budgetItems": [
                 {"budgetItem": "Vedação da haste", "budgetUnit": "un", "budgetQuantity": "1"},
@@ -1159,7 +1160,7 @@ def test_seal_repair_advances_after_every_budget_line_is_completed(service_order
         mechanic,
         started,
         repairAction="complete_item",
-        repairComponent="Vedação",
+        repairComponent=component,
         repairLineIndex=0,
     )
     assert first_line.status_code == 200
@@ -1172,7 +1173,7 @@ def test_seal_repair_advances_after_every_budget_line_is_completed(service_order
         mechanic,
         first_line.json,
         repairAction="complete_item",
-        repairComponent="Vedação",
+        repairComponent=component,
         repairLineIndex=1,
     )
     assert last_line.status_code == 200

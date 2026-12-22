@@ -4952,17 +4952,17 @@ html.dark .service-entry-warranty-card.is-urgent {
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(2),
 .service-entry-budget-table-wrap .service-entry-table td:nth-child(2) {
-  width: 24%;
+  width: 20%;
 }
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(3),
 .service-entry-budget-table-wrap .service-entry-table td:nth-child(3) {
-  width: 22%;
+  width: 20%;
 }
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(4),
 .service-entry-budget-table-wrap .service-entry-table td:nth-child(4) {
-  width: 16%;
+  width: 236px;
 }
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(5),
@@ -5084,8 +5084,16 @@ html.dark .service-entry-warranty-card.is-urgent {
   color: #dbeafe;
 }
 
-.service-entry-budget-quantity {
+/* Two classes on purpose: .rkm-input and .zenit-field set width: 100% and beat single-class utilities. */
+.service-entry-budget-table-wrap .service-entry-budget-quantity {
+  flex: none;
+  width: 64px;
   -moz-appearance: textfield;
+}
+
+.service-entry-budget-table-wrap .service-entry-budget-unit {
+  flex: none;
+  width: 80px;
 }
 
 .service-entry-budget-quantity::-webkit-outer-spin-button,

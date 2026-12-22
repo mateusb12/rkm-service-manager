@@ -35,8 +35,17 @@ function loadModule(name) {
   return module.exports;
 }
 
-const { changeStartedComponents, createEmptyServiceEntry, createEmptyDisassemblyChecklist, getDisassemblySnapshot, selectCylinderComponents } =
-  loadModule('features/service-orders/model');
+const {
+  changeStartedComponents,
+  createEmptyServiceEntry,
+  createEmptyDisassemblyChecklist,
+  getBudgetLineSolution,
+  getDisassemblySnapshot,
+  getManualBudgetItem,
+  getServiceOrderBudgetLines,
+  getSolutionQuantity,
+  selectCylinderComponents,
+} = loadModule('features/service-orders/model');
 const { getMissingServiceEntryFields } = loadModule('features/service-orders/validation');
 
 function prepared() {
@@ -155,4 +164,44 @@ test('budget advancement requires an item and positive quantity for every noncon
 
   form.disassemblyChecklist[1].budgetItems[1] = { budgetItem: '', budgetQuantity: '2' };
   assert.equal(getMissingServiceEntryFields(form, 'orcamento').join(', '), 'Vedação: item do orçamento');
+});
+
+test('budget quantity comes from the disassembly solution until the user changes it', () => {
+  for (const [solution, quantity] of [
+    ['1-Raspador 155x174x7', '1'],
+    ['2- raspador', '2'],
+    ['3 parafusos', '3'],
+    ['1,5- tubo', '1.5'],
+    ['Substituir\n2- camisa nova 171x190x700', '2'],
+    ['Usinagem', '1'],
+    ['1-tarugo 175x50 1-tarugo 142x55', ''],
+    ['', ''],
+  ]) {
+    assert.equal(getSolutionQuantity(solution), quantity, solution);
+  }
+
+  assert.equal(getManualBudgetItem('1- camisa nova 171x190x700').budgetItem, 'camisa nova 171x190x700');
+  assert.equal(getManualBudgetItem('Brunimento').budgetItem, 'Brunimento');
+
+  const quantities = (item) => getServiceOrderBudgetLines(item).map((line) => line.budgetQuantity);
+  assert.equal(quantities({ component: 'Vedação', solution: '2- raspador\n4- anel' }).join(), '2,4');
+  assert.equal(quantities({ component: 'Haste', solution: '2- haste', budgetQuantity: '' })[0], '2');
+  assert.equal(quantities({ component: 'Haste', solution: '2- haste', budgetQuantity: '5' })[0], '5');
+  assert.equal(quantities({ component: 'Haste', solution: '2- haste', budgetQuantity: null })[0], null);
+});
+
+test('every component has one budget line per solution line, except budgets already saved as a single line', () => {
+  const item = { component: 'Camisa', solution: 'Substituir\n2- camisa nova 171x190x700\n1- brunir camisa' };
+  const lines = getServiceOrderBudgetLines(item);
+  const describe = (budgetLines) => budgetLines.map((line) => `${line.budgetQuantity}|${getBudgetLineSolution(item, line)}`).join('; ');
+  assert.equal(describe(lines), '2|2- camisa nova 171x190x700; 1|1- brunir camisa');
+
+  // After removing the first line, the other keeps its own text.
+  assert.equal(describe(getServiceOrderBudgetLines({ ...item, budgetItems: lines.slice(1) })), '1|1- brunir camisa');
+
+  assert.equal(getServiceOrderBudgetLines({ component: 'Êmbolo', solution: '1-tarugo 175x50 1-tarugo 142x55 1-tarugo 120x50' }).length, 3);
+
+  const saved = getServiceOrderBudgetLines({ ...item, budgetItem: 'Camisa', budgetQuantity: '1' });
+  assert.equal(saved.length, 1);
+  assert.equal(getBudgetLineSolution(item, saved[0]), '2- camisa nova 171x190x700');
 });

@@ -10,17 +10,18 @@ except ImportError:
     from features.auth.model import authorization_role
 
 
+def _budget_lines(item):
+    """Lines of a component; older budgets keep a single line in the item itself."""
+    return item.get("budgetItems") or ([item] if item.get("budgetItem") else [])
+
+
 def _budget_line_references(payload):
     for item in payload.get("disassemblyChecklist") or []:
         if item.get("status") != "Não conforme":
             continue
-        if item.get("component") == "Vedação":
-            lines = item.get("budgetItems") or ([item] if item.get("budgetItem") else [])
-            for index, line in enumerate(lines):
-                if str(line.get("budgetItem") or "").strip():
-                    yield item, line, index
-        elif str(item.get("budgetItem") or "").strip():
-            yield item, item, 0
+        for index, line in enumerate(_budget_lines(item)):
+            if str(line.get("budgetItem") or "").strip():
+                yield item, line, index
 
 
 def repair_items_completed(payload):
@@ -106,15 +107,10 @@ def apply_repair_transition(existing, incoming, user, current_stage, requested_s
         target = next((item for item in checklist if item.get("component") == component), None)
         if not target or target.get("status") != "Não conforme":
             return "invalid_repair_item"
-        if component == "Vedação":
-            lines = target.get("budgetItems") or ([target] if target.get("budgetItem") else [])
-            if line_index >= len(lines):
-                return "invalid_repair_item"
-            line = lines[line_index]
-        elif line_index == 0:
-            line = target
-        else:
+        lines = _budget_lines(target)
+        if line_index >= len(lines):
             return "invalid_repair_item"
+        line = lines[line_index]
         if not str(line.get("budgetItem") or "").strip():
             return "invalid_repair_item"
         if line.get("repairCompletedAt"):

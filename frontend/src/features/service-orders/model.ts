@@ -144,46 +144,79 @@ export const updateDisassemblyStatus = (item, status) => ({
 });
 
 export const getDisassemblySolutionLines = (item) => {
-  if (item.component !== 'Vedação') return [item.solution || '—'];
-
   const lines = String(item.solution || '')
-    .split(/[\n;]/)
+    // Older solutions may have several "1-item" entries on the same text line.
+    .split(/[\n;]|\s+(?=\d+(?:[.,]\d+)?[-–](?:\s|\p{L}))/u)
     .map((line) => line.replace(/^\s*(?:•|[-*])\s*/, '').trim())
     .filter(Boolean);
   return lines.length ? lines : ['—'];
 };
 
+/** Disassembly solution line a budget line refers to; none when the line was added by hand. */
+export const getBudgetLineSolution = (item, line) => getDisassemblySolutionLines(item)[line.solutionIndex] || '—';
+
+/**
+ * Quantity written in a disassembly solution ("2- raspador", "2 raspadores"); text without one counts as 1.
+ * Empty when the text has several quantities, because a single budget line cannot represent them.
+ */
+export const getSolutionQuantity = (solution) => {
+  const text = String(solution || '').trim();
+  if (!text || text === '—') return '';
+  const quantities = [...text.matchAll(/(?:^|[\s;•*])(\d+(?:[.,]\d+)?)[-–](?=\s|\p{L})/gu)].map((match) => match[1]);
+  if (quantities.length > 1) return '';
+  const quantity = quantities[0] || text.match(/^(\d+(?:[.,]\d+)?)\s+(?:[-–]\s*)?(?=\p{L})/u)?.[1] || '1';
+  return quantity.replace(',', '.');
+};
+
+/** Item name and quantity written in a disassembly solution, for lines without a catalog item. */
+export const getManualBudgetItem = (description) => {
+  const text = String(description || '').trim();
+  const budgetQuantity = getSolutionQuantity(text);
+  return {
+    budgetItem: budgetQuantity ? text.replace(/^\d+(?:[.,]\d+)?(?:\s*[-–]\s*|\s+)(?=\S)/, '') : text,
+    budgetQuantity: budgetQuantity || '1',
+  };
+};
+
+/** One budget line per disassembly solution line. Budgets saved as a single line per component stay that way. */
 export const getServiceOrderBudgetLines = (item) => {
-  const emptyLine = {
+  const createLine = (line, solutionIndex) => ({
     budgetItem: '',
     budgetItemId: null,
     budgetUnit: '',
     budgetUnitPriceCents: 0,
-    budgetQuantity: '',
     stockReceived: false,
-  };
+    ...line,
+    solutionIndex,
+    // '' was never filled in; null was cleared by the user and must stay empty.
+    budgetQuantity:
+      line.budgetQuantity || (line.budgetQuantity === null ? null : getSolutionQuantity(getBudgetLineSolution(item, { solutionIndex }))),
+  });
 
-  if (item.component === 'Vedação') {
-    if (Array.isArray(item.budgetItems) && item.budgetItems.length > 0) return item.budgetItems;
-    if (item.budgetItem) return [{ ...emptyLine, ...item }];
-    return getDisassemblySolutionLines(item)
-      .filter((line) => line !== '—')
-      .map(() => ({ ...emptyLine }));
+  if (Array.isArray(item.budgetItems) && item.budgetItems.length > 0)
+    return item.budgetItems.map((line, index) => createLine(line, line.solutionIndex === undefined ? index : line.solutionIndex));
+
+  const solutions = getDisassemblySolutionLines(item)
+    .map((text, index) => ({ text, index }))
+    .filter(({ text }) => text.toLocaleLowerCase('pt-BR') !== 'substituir');
+  if (item.budgetItem || solutions.length <= 1) {
+    return [
+      createLine(
+        {
+          budgetItem: item.budgetItem || '',
+          budgetItemId: item.budgetItemId || null,
+          budgetUnit: item.budgetUnit || '',
+          budgetUnitPriceCents: item.budgetUnitPriceCents || 0,
+          budgetQuantity: item.budgetQuantity,
+          stockReceived: Boolean(item.stockReceived),
+          repairCompletedAt: item.repairCompletedAt || null,
+          repairCompletedBy: item.repairCompletedBy || null,
+        },
+        solutions[0]?.index ?? 0,
+      ),
+    ];
   }
-
-  return [
-    {
-      ...emptyLine,
-      budgetItem: item.budgetItem || '',
-      budgetItemId: item.budgetItemId || null,
-      budgetUnit: item.budgetUnit || '',
-      budgetUnitPriceCents: item.budgetUnitPriceCents || 0,
-      budgetQuantity: item.budgetQuantity || '',
-      stockReceived: Boolean(item.stockReceived),
-      repairCompletedAt: item.repairCompletedAt || null,
-      repairCompletedBy: item.repairCompletedBy || null,
-    },
-  ];
+  return solutions.map(({ index }) => createLine({}, index));
 };
 
 export const createEmptyServiceEntry = () => ({
