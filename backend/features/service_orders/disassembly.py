@@ -46,7 +46,8 @@ def is_confirmed_evidence(payload, file_id, file_key):
 def apply_disassembly_transition(existing, incoming, user, current_stage, requested_stage, can_correct):
     """Apply one save to the disassembly, returning an error code when it is not allowed.
 
-    ``can_correct`` lets the user fix the preparation, components and assessments at any stage.
+    Preparation and assessments stay editable until the order leaves the disassembly stage.
+    ``can_correct`` lets the user fix them, and the components, at any stage.
     """
     action = incoming.pop("disassemblyAction", None)
     index = incoming.pop("disassemblyIndex", None)
@@ -118,7 +119,7 @@ def _assess(existing, incoming, index, user, current_stage, can_correct):
     item = checklist[index]
     if item.get("status") not in ASSESSMENT_RESULTS:
         return "invalid_disassembly_action"
-    if not can_correct and (item.get("confirmedAt") or current_stage != ServiceOrderStage.DESMONTAGEM):
+    if not can_correct and current_stage != ServiceOrderStage.DESMONTAGEM:
         return "disassembly_locked"
 
     item["confirmedAt"] = _now()
@@ -165,7 +166,8 @@ def _has_new_assessment(existing, incoming):
 
 
 def _changes_locked_data(existing, incoming, assessed_index, current_stage, can_correct):
-    if not can_correct and any(
+    details_locked = not can_correct and current_stage != ServiceOrderStage.DESMONTAGEM
+    if details_locked and any(
         _differs(existing, incoming, field) for field in ("disassemblyOperator", *DIMENSIONS)
     ):
         return True
@@ -178,7 +180,6 @@ def _changes_locked_data(existing, incoming, assessed_index, current_stage, can_
     elif selection not in (existing.get("cylinderOptionalItems") or [], components):
         return True
 
-    details_locked = not can_correct and current_stage != ServiceOrderStage.DESMONTAGEM
     saved_items = {item.get("component"): item for item in _checklist(existing)}
     return any(
         _differs(before, after, "status")

@@ -294,7 +294,7 @@ export const ServiceOrderView = ({ user }) => {
           changes.disassemblyAction === 'start'
             ? 'Desmontagem iniciada e salva.'
             : changes.disassemblyAction === 'assess'
-              ? 'Resultado registrado e travado.'
+              ? 'Resultado registrado.'
               : changes.repairAction === 'assign_mechanic'
                 ? 'Mecânico da execução salvo e travado.'
                 : changes.repairAction === 'start'
@@ -380,7 +380,14 @@ export const ServiceOrderView = ({ user }) => {
   persistEntryRef.current = persistEntry;
 
   const startDisassembly = () => persistEntry(undefined, step, { disassemblyAction: 'start' });
-  const assessComponent = (index, status) => {
+  const saveDisassemblyComponentStatus = (index, status) => {
+    const { component, diagnosis, solution } = form.disassemblyChecklist[index];
+    if (
+      status === 'Conforme' &&
+      (diagnosis || solution) &&
+      !window.confirm(`Marcar ${component} como conforme apaga o diagnóstico e a solução preenchidos. Continuar?`)
+    )
+      return undefined;
     const checklist = form.disassemblyChecklist.map((item, position) => (position === index ? updateDisassemblyStatus(item, status) : item));
     return persistEntry(undefined, step, { disassemblyChecklist: checklist, disassemblyAction: 'assess', disassemblyIndex: index });
   };
@@ -834,7 +841,7 @@ export const ServiceOrderView = ({ user }) => {
                 addChecklistPhotos={addChecklistPhotos}
                 removeChecklistPhoto={removeChecklistPhoto}
                 onStart={startDisassembly}
-                onAssess={assessComponent}
+                onSaveComponentStatus={saveDisassemblyComponentStatus}
                 saving={saving}
                 photoBusy={uploadingChecklist}
                 canUnlock={can(user, '*') || can(user, 'service.update_initial')}

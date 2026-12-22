@@ -746,17 +746,21 @@ def test_components_are_only_assessed_after_the_start_and_one_action_at_a_time(s
     _assert_rejected(_assess(client, headers, started, 0, "Conforme"), "stale_service_order")
 
 
-def test_mechanic_cannot_change_what_disassembly_locked(service_orders_client):
+def test_mechanic_corrects_the_disassembly_until_the_order_advances(service_orders_client):
     client = service_orders_client
     headers = login(client)
     started = _started_cylinder(client, headers, "30980", ["Haste", "Vedação"])
     order = _assess(client, headers, started, 0, "Não conforme").json
     haste, vedacao = order["disassemblyChecklist"]
 
-    _assert_rejected(_assess(client, headers, order, 0, "Conforme"), "disassembly_locked")
+    order = _assess(client, headers, order, 0, "Conforme").json
+    assert order["disassemblyChecklist"][0]["status"] == "Conforme"
+    order = _put_order(client, headers, order, cylinderStroke="310", disassemblyOperator="Outro mecânico").json
+    assert (order["cylinderStroke"], order["disassemblyOperator"]) == ("310", "Outro mecânico")
+    order = _assess(client, headers, order, 0, "Não conforme").json
+    haste, vedacao = order["disassemblyChecklist"]
+
     for change in (
-        {"cylinderStroke": "999"},
-        {"disassemblyOperator": "Outro mecânico"},
         {"cylinderOptionalItems": ["Haste"]},
         {"cylinderOptionalItems": []},
         {"disassemblyChecklist": [haste]},
@@ -771,6 +775,9 @@ def test_mechanic_cannot_change_what_disassembly_locked(service_orders_client):
     saved = details.json["disassemblyChecklist"][0]
     assert (saved["diagnosis"], saved["budgetItem"]) == ("Riscada", "Haste nova")
     assert saved["confirmedAt"] == haste["confirmedAt"]
+
+    advanced = _in_stage(client, headers, details.json, "reparo")
+    _assert_rejected(_assess(client, headers, advanced, 0, "Conforme"), "disassembly_locked")
 
 
 def test_client_cannot_forge_disassembly_records(service_orders_client):
@@ -1033,8 +1040,6 @@ def test_legacy_result_without_confirmation_must_be_assessed_again(service_order
         database.close()
     legacy = client.get(f"/service-orders/{order['id']}", headers=headers).json
     _assert_rejected(_put_order(client, headers, legacy, stage="orcamento"), "disassembly_incomplete")
-    assessed = _assess(client, headers, _prepared(legacy), 0, "Não conforme")
-    _assert_rejected(assessed, "disassembly_locked")
     assessed = _assess(client, headers, legacy, 0, "Não conforme", solution="Trocar")
     assert assessed.status_code == 200, assessed.json
     assert assessed.json["disassemblyChecklist"][0]["confirmedAt"]

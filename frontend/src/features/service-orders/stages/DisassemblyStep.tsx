@@ -161,16 +161,18 @@ export const ServiceOrderDisassemblyStep = ({
   addChecklistPhotos,
   removeChecklistPhoto,
   onStart,
-  onAssess,
+  onSaveComponentStatus,
   saving,
   photoBusy,
   canUnlock = false,
 }) => {
   const [unlockedAssessments, setUnlockedAssessments] = useState({});
   const started = Boolean(form.disassemblyStartedAt);
-  const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started, canUnlock);
+  // Um clique errado pode ser corrigido até a OS avançar para o orçamento.
+  const stageLocked = form.stage !== 'desmontagem';
+  const { locked: preparationLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, started && stageLocked, canUnlock);
   const checklist = form.disassemblyChecklist;
-  const detailsLocked = (index) => form.stage !== 'desmontagem' && !unlockedAssessments[index];
+  const detailsLocked = (index) => stageLocked && !unlockedAssessments[index];
   const unlockAssessment = (index) => setUnlockedAssessments((current) => ({ ...current, [index]: true }));
 
   const updateItem = (index, key, value) =>
@@ -278,7 +280,7 @@ export const ServiceOrderDisassemblyStep = ({
                     key={item.component}
                     className={`service-entry-checklist-card relative flex flex-col rounded-lg border border-rkmborder bg-rkmcard2/40 ${item.confirmedAt ? 'min-h-0 p-3' : 'p-4'}`}
                   >
-                    {(Boolean(item.confirmedAt) || !started) &&
+                    {((Boolean(item.confirmedAt) && stageLocked) || !started) &&
                       (canUnlock && item.confirmedAt ? (
                         <button
                           type="button"
@@ -311,8 +313,8 @@ export const ServiceOrderDisassemblyStep = ({
                           key={status}
                           type="button"
                           aria-pressed={item.status === status}
-                          disabled={(Boolean(item.confirmedAt) && !unlockedAssessments[index]) || !started || saving || photoBusy}
-                          onClick={() => onAssess(index, status)}
+                          disabled={(Boolean(item.confirmedAt) && detailsLocked(index)) || !started || saving || photoBusy}
+                          onClick={() => (item.status !== status || !item.confirmedAt) && onSaveComponentStatus(index, status)}
                           className={`rounded-md border px-3 py-2 text-xs font-semibold transition ${
                             item.status === status
                               ? status === 'Conforme'
@@ -368,7 +370,7 @@ export const ServiceOrderDisassemblyStep = ({
                                 category={`desmontagem (${item.component.toLowerCase()})`}
                                 readOnly={Boolean(saving || photoBusy || locked)}
                                 onFiles={(files) => addChecklistPhotos(photoCategory, item.component, files)}
-                                onRemove={(file) => removeChecklistPhoto(photoCategory, file, { keepFile: canUnlock && Boolean(item.confirmedAt) })}
+                                onRemove={(file) => removeChecklistPhoto(photoCategory, file, { keepFile: Boolean(item.confirmedAt) })}
                                 onSelectExisting={(file) => set('photos', { ...form.photos, [photoCategory]: [file] })}
                               />
                             </div>
