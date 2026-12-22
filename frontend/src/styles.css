@@ -4526,7 +4526,7 @@ html.dark .service-entry-warranty-card.is-urgent {
   display: grid;
   width: 100%;
   box-sizing: border-box;
-  grid-template-columns: minmax(0, 0.47fr) minmax(0, 0.53fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 16px;
 }
@@ -4571,6 +4571,10 @@ html.dark .service-entry-warranty-card.is-urgent {
 .service-entry-checklist-notes {
   width: 100%;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
 }
 
 .service-entry-photo-field-checklist .service-entry-invoice-selected-card {
@@ -4666,7 +4670,7 @@ html.dark .service-entry-warranty-card.is-urgent {
 }
 
 @media (max-width: 700px) {
-  .service-entry-checklist-detail-body {
+  .service-entry-checklist-notes {
     grid-template-columns: 1fr;
   }
 }

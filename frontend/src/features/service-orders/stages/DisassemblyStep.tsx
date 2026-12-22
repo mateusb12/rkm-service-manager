@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 
-import { BulletTextArea, Field, TextInput } from '../../../shared/ui/form-controls';
+import { Field, TextInput } from '../../../shared/ui/form-controls';
 import { LockableField } from '../../../shared/ui/LockableField';
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
 import { ReadinessButton } from '../../../shared/ui/ReadinessButton';
@@ -23,6 +23,137 @@ const elapsedTime = (start, end) => {
   if (hours) return `${hours}h ${minutes}min`;
   return `${minutes} min`;
 };
+
+const parseSolutionRows = (solution = '') =>
+  String(solution)
+    .split(/[\n;]/)
+    .map((line) => {
+      const normalized = line.replace(/^\s*[•*-]\s*/, '').trim();
+      const match = normalized.match(/^(\d+(?:[.,]\d+)?)\s*[-–]\s*(.*)$/);
+      return match ? { quantity: match[1], description: match[2] } : { quantity: normalized ? '1' : '', description: normalized };
+    })
+    .filter((row) => row.description.toLocaleLowerCase('pt-BR') !== 'substituir');
+
+const formatSolutionRows = (rows) =>
+  rows.map(({ quantity, description }) => `${quantity.trim() ? `${quantity.trim()}- ` : ''}${description.trim()}`).join('\n');
+
+const SolutionTable = ({ value, onChange, disabled, component }) => {
+  // Estado local: reconverter o texto a cada tecla apagaria espaços e valores ainda incompletos.
+  const [rows, setRows] = useState(() => {
+    const parsed = parseSolutionRows(value);
+    return parsed.length ? parsed : [{ description: '', quantity: '' }];
+  });
+  const updateRows = (next) => {
+    setRows(next);
+    onChange(formatSolutionRows(next));
+  };
+  const updateRow = (index, changes) => updateRows(rows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...changes } : row)));
+
+  return (
+    <>
+      <div className="overflow-hidden rounded-md border border-rkmborder">
+        <table className="w-full table-fixed text-left">
+          <thead className="bg-slate-950/30">
+            <tr>
+              <th className="px-3 py-2 text-xs font-semibold text-slate-300">Componente/Serviço</th>
+              <th className="w-20 px-3 py-2 text-center text-xs font-semibold text-slate-300">Qtd.</th>
+              <th className="w-10 px-2 py-2">
+                <span className="sr-only">Ações</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, rowIndex) => (
+              <tr key={rowIndex} className="border-t border-rkmborder">
+                <td className="p-1.5 pl-2">
+                  <input
+                    type="text"
+                    className="rkm-input zenit-field w-full"
+                    value={row.description}
+                    disabled={disabled}
+                    onChange={(event) => updateRow(rowIndex, { description: event.target.value })}
+                    placeholder="Descreva o item ou serviço"
+                    aria-label={`Componente ou serviço ${rowIndex + 1} em ${component}`}
+                  />
+                </td>
+                <td className="p-1.5">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="rkm-input zenit-field w-full text-center"
+                    value={row.quantity}
+                    disabled={disabled}
+                    onChange={(event) => updateRow(rowIndex, { quantity: event.target.value })}
+                    aria-label={`Quantidade do item ${rowIndex + 1} em ${component}`}
+                  />
+                </td>
+                <td className="p-1 text-center">
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-slate-400 hover:bg-rose-400/10 hover:text-rose-300 disabled:opacity-40"
+                    disabled={disabled || rows.length === 1}
+                    onClick={() => updateRows(rows.filter((_, entryIndex) => entryIndex !== rowIndex))}
+                    aria-label={`Remover item ${rowIndex + 1}`}
+                    title="Remover linha"
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        className="mt-2 text-xs font-medium text-sky-300 hover:text-sky-200 disabled:opacity-40"
+        disabled={disabled}
+        onClick={() => updateRows([...rows, { description: '', quantity: '' }])}
+      >
+        + Adicionar item
+      </button>
+    </>
+  );
+};
+
+const DisassemblySummary = ({ form }) => {
+  const checklist = form.disassemblyChecklist;
+
+  return (
+    <section className="rounded-lg border border-rkmborder bg-rkmcard2/30 p-3" aria-labelledby="disassembly-summary-title">
+      <h3 id="disassembly-summary-title" className="text-sm font-semibold text-slate-200">
+        Resumo da desmontagem
+      </h3>
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="rounded-md bg-slate-950/25 px-3 py-2">
+          <span className="block text-xs text-slate-400">Início</span>
+          <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(form.disassemblyStartedAt)}</time>
+        </div>
+        <div className="rounded-md bg-slate-950/25 px-3 py-2">
+          <span className="block text-xs text-slate-400">Fim</span>
+          <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(form.disassemblyEndedAt)}</time>
+        </div>
+        <div className="rounded-md bg-slate-950/25 px-3 py-2">
+          <span className="block text-xs text-slate-400">Duração total</span>
+          <span className="mt-0.5 block text-sm text-slate-200">{elapsedTime(form.disassemblyStartedAt, form.disassemblyEndedAt)}</span>
+        </div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {checklist.map((item, index) => (
+          <div key={item.component} className="rounded-md border border-rkmborder/70 px-3 py-2">
+            <span className="block truncate text-xs text-slate-400" title={item.component}>
+              {item.component}
+            </span>
+            <span className="mt-0.5 block text-sm text-slate-200">
+              {elapsedTime(index === 0 ? form.disassemblyStartedAt : checklist[index - 1].confirmedAt, item.confirmedAt)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
+
 export const ServiceOrderDisassemblyStep = ({
   form,
   set,
@@ -180,6 +311,8 @@ export const ServiceOrderDisassemblyStep = ({
                     .filter(({ item }) => item.status === 'Não conforme')
                     .map(({ item, index }) => {
                       const photoCategory = `disassemblyChecklist-${index}`;
+                      const photos = form.photos[photoCategory] || [];
+                      const locked = detailsLocked(index);
                       return (
                         <div
                           key={item.component}
@@ -190,58 +323,49 @@ export const ServiceOrderDisassemblyStep = ({
                             <div className="service-entry-checklist-upload">
                               <div className="service-entry-checklist-detail-heading">
                                 <span className="service-entry-checklist-detail-title">{item.component}</span>
-                                {form.photos[photoCategory]?.[0]?.name && (
-                                  <small className="service-entry-checklist-detail-file" title={form.photos[photoCategory][0].name}>
-                                    {form.photos[photoCategory][0].name}
+                                {photos[0]?.name && (
+                                  <small className="service-entry-checklist-detail-file" title={photos[0].name}>
+                                    {photos[0].name}
                                   </small>
                                 )}
                               </div>
                               <ServiceEntryChecklistFileField
                                 label="Evidência fotográfica"
-                                files={form.photos[photoCategory] || []}
+                                files={photos}
                                 category={`desmontagem (${item.component.toLowerCase()})`}
-                                readOnly={Boolean(saving || photoBusy || detailsLocked(index))}
+                                readOnly={Boolean(saving || photoBusy || locked)}
                                 onFiles={(files) => addChecklistPhotos(photoCategory, item.component, files)}
                                 onRemove={(file) => removeChecklistPhoto(photoCategory, file, { keepFile: canUnlock && Boolean(item.confirmedAt) })}
                                 onSelectExisting={(file) => set('photos', { ...form.photos, [photoCategory]: [file] })}
                               />
                             </div>
-                            <div className="service-entry-checklist-notes grid gap-3">
-                              {[
-                                { key: 'diagnosis', label: 'Diagnóstico', placeholder: 'O que foi encontrado?' },
-                                { key: 'solution', label: 'Componente/Serviço', placeholder: 'O que precisa ser feito?' },
-                              ].map(({ key, label, placeholder }) => (
-                                <div key={key}>
-                                  <label className="service-entry-checklist-notes-label" htmlFor={`disassembly-${key}-${index}`}>
-                                    {label} <span aria-hidden="true">*</span>
-                                  </label>
-                                  {item.component === 'Vedação' && key === 'solution' ? (
-                                    <LockableField locked={detailsLocked(index)} onUnlock={canUnlock ? () => unlockAssessment(index) : null}>
-                                      <BulletTextArea
-                                        rows={3}
-                                        className="service-entry-checklist-notes-input w-full resize-y"
-                                        value={item[key] || ''}
-                                        disabled={saving || photoBusy}
-                                        onChange={(value) => updateItem(index, key, value)}
-                                        placeholder="Descreva cada serviço em uma linha..."
-                                      />
-                                    </LockableField>
-                                  ) : (
-                                    <LockableField locked={detailsLocked(index)} onUnlock={canUnlock ? () => unlockAssessment(index) : null}>
-                                      <textarea
-                                        id={`disassembly-${key}-${index}`}
-                                        rows={3}
-                                        className="rkm-input zenit-field service-entry-checklist-notes-input w-full resize-y"
-                                        value={item[key] || ''}
-                                        disabled={saving || photoBusy}
-                                        onChange={(event) => updateItem(index, key, event.target.value)}
-                                        placeholder={placeholder}
-                                        aria-label={`${label} da não conformidade em ${item.component}`}
-                                      />
-                                    </LockableField>
-                                  )}
-                                </div>
-                              ))}
+                            <div className="service-entry-checklist-notes">
+                              <div>
+                                <label className="service-entry-checklist-notes-label" htmlFor={`disassembly-diagnosis-${index}`}>
+                                  Diagnóstico <span aria-hidden="true">*</span>
+                                </label>
+                                <LockableField locked={locked} onUnlock={canUnlock ? () => unlockAssessment(index) : null}>
+                                  <textarea
+                                    id={`disassembly-diagnosis-${index}`}
+                                    rows={3}
+                                    className="rkm-input zenit-field service-entry-checklist-notes-input w-full resize-y"
+                                    value={item.diagnosis || ''}
+                                    disabled={saving || photoBusy}
+                                    onChange={(event) => updateItem(index, 'diagnosis', event.target.value)}
+                                    placeholder="O que foi encontrado?"
+                                    aria-label={`Diagnóstico da não conformidade em ${item.component}`}
+                                  />
+                                </LockableField>
+                              </div>
+                              <div>
+                                <SolutionTable
+                                  key={`${form.id}-${item.component}`}
+                                  value={item.solution}
+                                  onChange={(value) => updateItem(index, 'solution', value)}
+                                  disabled={saving || photoBusy || locked}
+                                  component={item.component}
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -250,39 +374,7 @@ export const ServiceOrderDisassemblyStep = ({
                 </div>
               </div>
             )}
-            {started && (
-              <section className="rounded-lg border border-rkmborder bg-rkmcard2/30 p-3" aria-labelledby="disassembly-summary-title">
-                <h3 id="disassembly-summary-title" className="text-sm font-semibold text-slate-200">
-                  Resumo da desmontagem
-                </h3>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-md bg-slate-950/25 px-3 py-2">
-                    <span className="block text-xs text-slate-400">Início</span>
-                    <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(form.disassemblyStartedAt)}</time>
-                  </div>
-                  <div className="rounded-md bg-slate-950/25 px-3 py-2">
-                    <span className="block text-xs text-slate-400">Fim</span>
-                    <time className="mt-0.5 block text-sm text-slate-200">{formatOperationalDateTimeBR(form.disassemblyEndedAt)}</time>
-                  </div>
-                  <div className="rounded-md bg-slate-950/25 px-3 py-2">
-                    <span className="block text-xs text-slate-400">Duração total</span>
-                    <span className="mt-0.5 block text-sm text-slate-200">{elapsedTime(form.disassemblyStartedAt, form.disassemblyEndedAt)}</span>
-                  </div>
-                </div>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                  {checklist.map((item, index) => (
-                    <div key={item.component} className="rounded-md border border-rkmborder/70 px-3 py-2">
-                      <span className="block truncate text-xs text-slate-400" title={item.component}>
-                        {item.component}
-                      </span>
-                      <span className="mt-0.5 block text-sm text-slate-200">
-                        {elapsedTime(index === 0 ? form.disassemblyStartedAt : checklist[index - 1].confirmedAt, item.confirmedAt)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+            {started && <DisassemblySummary form={form} />}
           </div>
         </>
       )}
