@@ -9,6 +9,7 @@ import { listActiveUsers } from '../../auth/security/service';
 import { formatOperationalDateTimeBR } from '../../../shared/utils/date';
 import { getCylinderDisassemblyStartReadiness } from '../validation';
 import { CYLINDER_DIMENSIONS, isCylinderOrderType } from '../model';
+import { SERVICE_ENTRY_ORDER_TYPE_ICONS } from './constants';
 import { ServiceEntryChecklistFileField, ServiceEntrySection } from './common';
 import { useServiceOrderAdminUnlock } from './useServiceOrderAdminUnlock';
 
@@ -199,6 +200,19 @@ export const ServiceOrderDisassemblyStep = ({
           />
         </LockableField>
       </Field>
+      {!isCylinderOrderType(form.orderType) && (
+        <div className="md:col-span-3 flex items-center gap-3 rounded-lg border border-amber-400/25 bg-amber-400/5 px-4 py-3" role="status">
+          <img
+            src={SERVICE_ENTRY_ORDER_TYPE_ICONS[form.orderType] || SERVICE_ENTRY_ORDER_TYPE_ICONS.Outro}
+            alt=""
+            aria-hidden="true"
+            className="h-12 w-12 shrink-0 object-contain"
+          />
+          <div>
+            <p className="text-sm font-medium text-amber-200">Desmontagem de {form.orderType || 'Outro'} ainda não disponível.</p>
+          </div>
+        </div>
+      )}
       {isCylinderOrderType(form.orderType) && (
         <>
           <div className="md:col-span-3 mt-2 border-t border-rkmborder pt-4">
