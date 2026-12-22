@@ -6091,6 +6091,256 @@ html:not(.dark) .app-shell .service-entry-delete {
   }
 }
 
+/* ==================================================================
+   MOBILE
+
+   One row joined to the card below: the open step is a pill with its
+   name, the other five are circles.
+   !important: the state rules above and the light theme restyle the box,
+   which the circles do not have.
+   ================================================================== */
+
+@media (max-width: 700px) {
+  .service-entry-amazon-stepper {
+    --step-gap: clamp(6px, 2.2vw, 16px);
+
+    display: flex;
+    align-items: center;
+    gap: var(--step-gap);
+    overflow: visible;
+    padding: 12px 10px 0;
+    border: 1px solid rgba(59, 130, 246, 0.16);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    background: rgba(15, 23, 42, 0.16);
+  }
+
+  html:not(.dark) .app-shell .service-entry-amazon-stepper {
+    border-color: #dbeafe;
+    background: #f8fbff;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step {
+    flex: none;
+    min-width: 0;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step:not([aria-current='step']) {
+    border: 0;
+    background: none !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step[aria-current='step'] {
+    flex: 1 1 0;
+    gap: 6px;
+    padding: 0 9px 0 5px;
+  }
+
+  /* Wider touch area than the visible circle. */
+  .service-entry-amazon-stepper .service-entry-step::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--step-gap) / -2);
+  }
+
+  .service-entry-amazon-stepper .service-entry-step > span:first-child {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step:not([aria-current='step']) > strong {
+    display: none;
+  }
+
+  .service-entry-amazon-stepper .service-entry-step::after {
+    width: var(--step-gap);
+    height: 3px;
+  }
+
+  .service-entry-amazon-stepper + .service-entry-step-context.has-advance-action {
+    flex-flow: row wrap;
+    align-items: center;
+    margin-top: 0 !important;
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+
+  .service-entry-amazon-stepper + .service-entry-step-context > span:first-child {
+    flex: 1;
+  }
+
+  /* The pill already names the step. */
+  .service-entry-amazon-stepper + .service-entry-step-context > strong {
+    display: none;
+  }
+
+  .service-entry-amazon-stepper + .service-entry-step-context > .service-entry-context-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* ==================================================================
+   MOBILE BUDGET
+
+   Each budget line becomes a card. Labels come from data-label because
+   the header row is hidden.
+   ================================================================== */
+
+@media (max-width: 700px) {
+  /* Visible, so the catalog list is not cut off. */
+  .service-entry-budget-table-wrap {
+    overflow: visible;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table thead {
+    display: none;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody,
+  .service-entry-budget-table-wrap .service-entry-table tfoot {
+    display: block;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+    border-top: 1px solid #294462;
+  }
+
+  html:not(.dark) .app-shell .service-entry-budget-table-wrap .service-entry-table tbody tr {
+    border-color: #cbd5e1;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label] {
+    display: block;
+    order: 1;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Parte'],
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Serviço'],
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Quantidade'] {
+    grid-column: 1 / -1;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Parte'] {
+    margin: -14px -14px 0;
+    padding: 9px 14px;
+    background: #132c49;
+  }
+
+  html:not(.dark) .app-shell .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Parte'] {
+    background: #e2e8f0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table thead + tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table thead + tbody tr:first-child td[data-label='Parte'] {
+    border-radius: var(--budget-table-radius) var(--budget-table-radius) 0 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Serviço'] {
+    font-weight: 600;
+  }
+
+  /* The cell dissolves so "Adicionar item" can sit at the end of the card. */
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Item'] {
+    display: contents;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Item'] > :first-child {
+    order: 1;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Item'] > button {
+    order: 2;
+    justify-self: end;
+    min-height: 32px;
+    margin: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Quantidade']::before,
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Valor unitário']::before,
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Subtotal']::before,
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Estoque']::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 5px;
+    color: #9fb3cc;
+    font-size: var(--font-xs);
+    font-weight: 600;
+  }
+
+  html:not(.dark) .app-shell .service-entry-budget-table-wrap .service-entry-table td[data-label]::before {
+    color: #475569;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tbody td[data-label='Estoque'] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table td[data-label='Estoque']::before {
+    margin-bottom: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-stock-checkbox {
+    width: 26px;
+    height: 26px;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-budget-quantity {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tfoot tr {
+    display: flex;
+  }
+
+  /* !important: the desktop column widths are set by position. */
+  .service-entry-budget-table-wrap .service-entry-table tfoot th {
+    display: flex;
+    align-items: center;
+    width: auto !important;
+    padding: 14px;
+  }
+
+  .service-entry-budget-table-wrap .service-entry-table tfoot th:first-child {
+    flex: 1;
+  }
+}
+
 /* RKM — Slider personalizado de pontos de função */
 .rkm-pf-slider::-webkit-slider-thumb {
   appearance: none;

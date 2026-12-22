@@ -119,11 +119,11 @@ export const ServiceOrderBudgetStep = ({
                           }${hasAtypicalPrice(line) ? ' is-budget-price-atypical' : ''}`}
                         >
                           {lineIndex === 0 && (
-                            <td rowSpan={lines.length}>
+                            <td data-label="Parte" rowSpan={lines.length}>
                               <strong>{item.component}</strong>
                             </td>
                           )}
-                          <td>
+                          <td data-label="Serviço">
                             <div className="flex items-center gap-2">
                               <div className="min-w-0 whitespace-normal break-words">{solution}</div>
                               {!readOnly && solution !== '—' && (
@@ -146,7 +146,7 @@ export const ServiceOrderBudgetStep = ({
                               )}
                             </div>
                           </td>
-                          <td>
+                          <td data-label="Item">
                             {readOnly ? (
                               <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
                             ) : isManualBudgetLine(line) ? (
@@ -229,7 +229,7 @@ export const ServiceOrderBudgetStep = ({
                               </button>
                             )}
                           </td>
-                          <td>
+                          <td data-label="Quantidade">
                             <div className="flex items-center gap-2">
                               <input
                                 type="number"
@@ -280,7 +280,7 @@ export const ServiceOrderBudgetStep = ({
                               )}
                             </div>
                           </td>
-                          <td className="whitespace-nowrap">
+                          <td data-label="Valor unitário" className="whitespace-nowrap">
                             {isManualBudgetLine(line) ? (
                               <input
                                 className="rkm-input zenit-field min-w-[110px]"
@@ -307,12 +307,12 @@ export const ServiceOrderBudgetStep = ({
                               </span>
                             )}
                           </td>
-                          <td className="whitespace-nowrap font-semibold text-slate-100">
+                          <td data-label="Subtotal" className="whitespace-nowrap font-semibold text-slate-100">
                             {line.budgetItem?.trim()
                               ? formatPriceCents(Math.round(Number(line.budgetQuantity || 0) * Number(line.budgetUnitPriceCents || 0)))
                               : '—'}
                           </td>
-                          <td className="text-center">
+                          <td data-label="Estoque" className="text-center">
                             <input
                               type="checkbox"
                               className="service-entry-stock-checkbox"
