@@ -56,9 +56,10 @@ const ServiceEntryChoiceCard = ({
   </button>
 );
 
-export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false }) => {
+export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false, readOnly = false }) => {
   const stageLocked = ['desmontagem', 'orcamento', 'reparo', 'entrega'].includes(form.stage);
-  const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, stageLocked, canUnlock);
+  const { locked: stageFieldsLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, stageLocked, canUnlock);
+  const locked = stageFieldsLocked || readOnly;
   const started = Boolean(form.disassemblyStartedAt);
   // Backend rejects category changes once disassembly has started (disassembly_locked).
   const categoryLocked = locked || started;

@@ -40,7 +40,7 @@ def can_view_service_order_stage(role: str, stage: ServiceOrderStage) -> bool:
     if role == "commercial":
         return stage == ServiceOrderStage.ORCAMENTO
     if role in MECHANIC_ROLES:
-        return stage not in INITIAL_STAGES and stage != ServiceOrderStage.ORCAMENTO
+        return stage != ServiceOrderStage.ORCAMENTO
     return role == "pcp" and stage in INITIAL_STAGES
 
 

@@ -19,15 +19,20 @@ export const ServiceOrderReceptionStep = ({
   removePhoto,
   fieldsLocked = false,
   canUnlock = false,
+  readOnly = false,
 }) => {
-  const { locked, onUnlock } = useServiceOrderAdminUnlock(form.id, fieldsLocked, canUnlock);
-  const { locked: clientLocked, onUnlock: onClientUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
-  const { locked: orderNumberLocked, onUnlock: onOrderNumberUnlock } = useServiceOrderAdminUnlock(
+  const { locked: baseLocked, onUnlock } = useServiceOrderAdminUnlock(form.id, fieldsLocked, canUnlock);
+  const locked = baseLocked || readOnly;
+  const { locked: baseClientLocked, onUnlock: onClientUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
+  const clientLocked = baseClientLocked || readOnly;
+  const { locked: baseOrderNumberLocked, onUnlock: onOrderNumberUnlock } = useServiceOrderAdminUnlock(
     form.id,
     Boolean(form.id) || fieldsLocked,
     canUnlock,
   );
-  const { locked: sellerLocked, onUnlock: onSellerUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
+  const orderNumberLocked = baseOrderNumberLocked || readOnly;
+  const { locked: baseSellerLocked, onUnlock: onSellerUnlock } = useServiceOrderAdminUnlock(form.id, Boolean(form.id) || fieldsLocked, canUnlock);
+  const sellerLocked = baseSellerLocked || readOnly;
   return (
     <>
       <ServiceEntrySection

@@ -793,7 +793,7 @@ export const ServiceOrderView = ({ user }) => {
                   persistEntry(undefined, step, { approvalAction: approvalStatus === 'Aprovada' ? 'approve' : 'reject' })
                 }
               />
-            ) : !canEditCurrentStep ? (
+            ) : !canEditCurrentStep && step > 1 ? (
               <ServiceEntrySection
                 title="Etapa somente para consulta"
                 description="Você pode acompanhar os dados gerais da OS, mas não pode editar o conteúdo desta etapa."
@@ -816,10 +816,16 @@ export const ServiceOrderView = ({ user }) => {
                 removePhoto={removePhoto}
                 fieldsLocked={Boolean(form.id && progressStep > 0)}
                 canUnlock={can(user, '*') || can(user, 'service.update_initial')}
+                readOnly={!canEditCurrentStep}
               />
             ) : null}
-            {!canEditCurrentStep ? null : step === 1 ? (
-              <ServiceOrderIdentificationStep form={form} set={set} canUnlock={can(user, '*') || can(user, 'service.update_initial')} />
+            {step === 1 ? (
+              <ServiceOrderIdentificationStep
+                form={form}
+                set={set}
+                canUnlock={can(user, '*') || can(user, 'service.update_initial')}
+                readOnly={!canEditCurrentStep}
+              />
             ) : null}
             {canEditCurrentStep && currentStep.id === 'desmontagem' && (
               <ServiceOrderDisassemblyStep
