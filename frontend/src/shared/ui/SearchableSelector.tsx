@@ -6,6 +6,8 @@ type SearchableSelectorProps<Option> = {
   onClear: () => void;
   onSelectCustom?: (value: string) => void;
   showCustomOption?: boolean;
+  /** The value is free text: leaving the field or pressing Enter keeps what was typed instead of restoring it. */
+  commitCustomOnBlur?: boolean;
   loadOptions: () => Promise<Option[]>;
   getOptionKey: (option: Option) => string | number;
   getOptionLabel: (option: Option) => string;
@@ -25,6 +27,7 @@ export function SearchableSelector<Option>({
   onClear,
   onSelectCustom,
   showCustomOption = true,
+  commitCustomOnBlur = false,
   loadOptions,
   getOptionKey,
   getOptionLabel,
@@ -75,12 +78,12 @@ export function SearchableSelector<Option>({
       if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
         setOpen(false);
         setActiveIndex(-1);
-        if (onSelectCustom) setSearchTerm(value);
+        if (onSelectCustom && !commitCustomOnBlur) setSearchTerm(value);
       }
     }
     document.addEventListener('mousedown', closeOnOutsideClick);
     return () => document.removeEventListener('mousedown', closeOnOutsideClick);
-  }, [value, onSelectCustom]);
+  }, [value, onSelectCustom, commitCustomOnBlur]);
 
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase('pt-BR');
   const visibleOptions = options.filter((option) =>
@@ -91,7 +94,10 @@ export function SearchableSelector<Option>({
 
   const keyboardOptions = loading || error ? [] : visibleOptions;
   const customIndex = keyboardOptions.length;
-  const canSelectCustom = Boolean(onSelectCustom && showCustomOption && !loading && !error && normalizedSearch && visibleOptions.length === 0);
+  const isUnchangedCustom = commitCustomOnBlur && searchTerm.trim() === value;
+  const canSelectCustom = Boolean(
+    onSelectCustom && showCustomOption && !isUnchangedCustom && !loading && !error && normalizedSearch && visibleOptions.length === 0,
+  );
   const optionCount = customIndex + (canSelectCustom ? 1 : 0);
 
   function selectCustom() {
@@ -100,6 +106,12 @@ export function SearchableSelector<Option>({
     setOpen(false);
     setActiveIndex(-1);
     onSelectCustom?.(name);
+  }
+
+  function commitOrRestore() {
+    const name = searchTerm.trim();
+    if (commitCustomOnBlur && name && name !== value) selectCustom();
+    else setSearchTerm(value);
   }
 
   function selectOption(option: Option) {
@@ -143,6 +155,10 @@ export function SearchableSelector<Option>({
       } else if (keyboardOptions[activeIndex]) {
         event.preventDefault();
         selectOption(keyboardOptions[activeIndex]);
+      } else if (commitCustomOnBlur) {
+        event.preventDefault();
+        setOpen(false);
+        commitOrRestore();
       }
     }
   }
@@ -151,15 +167,16 @@ export function SearchableSelector<Option>({
     if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
     setOpen(false);
     setActiveIndex(-1);
-    if (onSelectCustom) setSearchTerm(value);
+    if (onSelectCustom) commitOrRestore();
   }
 
   return (
     <div ref={containerRef} className="relative" onBlur={handleBlur}>
       <div className="relative">
         <input
-          className="rkm-input zenit-field pr-9"
+          className="rkm-input zenit-field pr-9 text-ellipsis"
           value={searchTerm}
+          title={value || undefined}
           placeholder={placeholder}
           role="combobox"
           aria-autocomplete="list"

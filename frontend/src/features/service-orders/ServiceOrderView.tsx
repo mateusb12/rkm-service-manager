@@ -11,6 +11,7 @@ import {
   createEmptyServiceEntry,
   getDisassemblySnapshot,
   getServiceEntryStageIndex,
+  getServiceOrderBudgetLines,
   normalizeOrderNumber,
   selectCylinderComponents,
   updateDisassemblyStatus,
@@ -513,7 +514,15 @@ export const ServiceOrderView = ({ user }) => {
     }
     const nextStep = step + 1;
     const canAdvanceToNextStep = nextStep < stages.length && nextStep <= progressStep + 1 && currentStep.canAdvanceTo !== false;
-    if (await persistEntry(undefined, canAdvanceToNextStep ? nextStep : step)) {
+    const changes = {};
+    if (form.stage === 'orcamento' && step === budgetStepIndex) {
+      // Save the suggested names too: the repair stage only sees lines with a saved name.
+      changes.disassemblyChecklist = form.disassemblyChecklist.map((item) =>
+        item.status === 'Não conforme' ? { ...item, budgetItems: getServiceOrderBudgetLines(item, { suggestItems: true }) } : item,
+      );
+      set('disassemblyChecklist', changes.disassemblyChecklist);
+    }
+    if (await persistEntry(undefined, canAdvanceToNextStep ? nextStep : step, changes)) {
       if (!canAdvanceToNextStep) return;
       if (!isBudgetOnlyUser && stages[nextStep]?.canView !== false) setStep(nextStep);
     }

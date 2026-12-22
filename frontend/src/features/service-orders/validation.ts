@@ -55,7 +55,7 @@ export const getMissingServiceEntryFields = (form, stageId) => {
     checklist
       .filter((item) => item.status === 'Não conforme')
       .forEach((item) => {
-        const budgetLines = getServiceOrderBudgetLines(item);
+        const budgetLines = getServiceOrderBudgetLines(item, { suggestItems: form.stage === 'orcamento' });
         const namedBudgetLines = budgetLines.filter((line) => String(line.budgetItem || '').trim());
 
         if (namedBudgetLines.length === 0 || namedBudgetLines.length !== budgetLines.length) {

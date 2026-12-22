@@ -190,6 +190,25 @@ test('budget quantity comes from the disassembly solution until the user changes
   assert.equal(quantities({ component: 'Haste', solution: '2- haste', budgetQuantity: null })[0], null);
 });
 
+test('untouched budget lines are named after the solution, but only when asked and never after being cleared', () => {
+  const item = { component: 'Vedação', solution: '• 02 RASPADOR 90X100X5.4\n• 04 DH 90X102X4' };
+  const describe = (budgetItem, options) =>
+    getServiceOrderBudgetLines(budgetItem, options)
+      .map((line) => `${line.budgetQuantity}|${line.budgetUnit}|${line.budgetItem}`)
+      .join('; ');
+  const suggest = { suggestItems: true };
+  assert.equal(describe(item, suggest), '02|un|RASPADOR 90X100X5.4; 04|un|DH 90X102X4');
+  assert.equal(describe(item), '02||; 04||');
+
+  const cleared = { ...item, budgetItems: [{ budgetItem: null, budgetUnit: '', budgetQuantity: '2', solutionIndex: 0 }] };
+  const [line] = getServiceOrderBudgetLines(cleared, suggest);
+  assert.equal(line.budgetItem, null);
+  assert.equal(getServiceOrderBudgetLines({ ...cleared, budgetItems: [line] }, suggest)[0].budgetItem, null);
+
+  assert.equal(getServiceOrderBudgetLines({ component: 'Haste', solution: 'Substituir' }, suggest)[0].budgetItem, '');
+  assert.equal(getServiceOrderBudgetLines({ ...item, budgetItems: [{ budgetItem: '', solutionIndex: null }] }, suggest)[0].budgetItem, '');
+});
+
 test('every component has one budget line per solution line, except budgets already saved as a single line', () => {
   const item = { component: 'Camisa', solution: 'Substituir\n2- camisa nova 171x190x700\n1- brunir camisa' };
   const lines = getServiceOrderBudgetLines(item);

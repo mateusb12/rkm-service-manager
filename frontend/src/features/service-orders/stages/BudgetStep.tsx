@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Copy, LockKeyhole, Trash2, TriangleAlert } from 'lucide-react';
 
 import { SearchableSelector } from '../../../shared/ui/SearchableSelector';
@@ -34,8 +35,18 @@ export const ServiceOrderBudgetStep = ({
     stockReceived: false,
     solutionIndex: null,
   });
-  const getBudgetLines = getServiceOrderBudgetLines;
+  const getBudgetLines = (item) => getServiceOrderBudgetLines(item, { suggestItems: form.stage === 'orcamento' });
   const isManualBudgetLine = (line) => line.budgetItemId == null && Boolean(line.budgetItem || line.budgetUnit);
+  // A manual line keeps its unit and price when renamed; one that leaves the catalog starts over.
+  const getCustomItemChanges = (line, changes) =>
+    isManualBudgetLine(line) ? changes : { ...changes, budgetItemId: null, budgetUnit: 'un', budgetUnitPriceCents: 0 };
+
+  // Lines lock once the client decides, except the stock, which arrives later. The key has the decision time, so a new decision locks them again.
+  const [unlockedLines, setUnlockedLines] = useState([]);
+  const hasClientDecision = ['Aprovada', 'Recusada'].includes(form.approvalStatus);
+  const getLockKey = (component, lineIndex) => `${form.id}|${form.approvalDecisionAt}|${component}|${lineIndex}`;
+  const isLineLocked = (component, line, lineIndex) =>
+    hasClientDecision && Boolean(line.budgetItem) && !unlockedLines.includes(getLockKey(component, lineIndex));
 
   const updateBudgetLine = (component, lineIndex, changes, persist = false) => {
     const checklist = Array.isArray(form.disassemblyChecklist) ? form.disassemblyChecklist : [];
@@ -111,6 +122,7 @@ export const ServiceOrderBudgetStep = ({
                   <tbody key={item.component}>
                     {lines.map((line, lineIndex) => {
                       const solution = getBudgetLineSolution(item, line);
+                      const locked = isLineLocked(item.component, line, lineIndex);
                       return (
                         <tr
                           key={`${item.component}-${lineIndex}`}
@@ -126,19 +138,14 @@ export const ServiceOrderBudgetStep = ({
                           <td data-label="Serviço">
                             <div className="flex items-center gap-2">
                               <div className="min-w-0 whitespace-normal break-words">{solution}</div>
-                              {!readOnly && solution !== '—' && (
+                              {!readOnly && solution !== '—' && !locked && (
                                 <button
                                   type="button"
                                   className="rounded p-1 text-sky-300 hover:bg-sky-400/10 hover:text-sky-200"
                                   title="Copiar para item avulso"
                                   aria-label={`Copiar ${solution} para item avulso`}
                                   onClick={() =>
-                                    updateBudgetLine(item.component, lineIndex, {
-                                      ...getManualBudgetItem(solution),
-                                      budgetItemId: null,
-                                      budgetUnit: 'un',
-                                      budgetUnitPriceCents: 0,
-                                    })
+                                    updateBudgetLine(item.component, lineIndex, getCustomItemChanges(line, getManualBudgetItem(solution)))
                                   }
                                 >
                                   <Copy size={15} aria-hidden="true" />
@@ -149,48 +156,33 @@ export const ServiceOrderBudgetStep = ({
                           <td data-label="Item">
                             {readOnly ? (
                               <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
-                            ) : isManualBudgetLine(line) ? (
+                            ) : locked ? (
                               <div className="relative">
                                 <input
                                   className="rkm-input zenit-field !pr-9 text-ellipsis disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-950/60 disabled:text-slate-500 disabled:placeholder:text-slate-600"
                                   value={line.budgetItem || ''}
                                   title={line.budgetItem || undefined}
-                                  placeholder="Nome do item avulso"
-                                  aria-label={`Item avulso de ${item.component}`}
+                                  aria-label={`Item de ${item.component}`}
                                   disabled
                                 />
-                                {!readOnly && (
-                                  <button
-                                    type="button"
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
-                                    aria-label="Desbloquear e buscar no catálogo"
-                                    title="Desbloquear e buscar no catálogo"
-                                    onMouseDown={(event) => event.preventDefault()}
-                                    onClick={() =>
-                                      updateBudgetLine(item.component, lineIndex, {
-                                        budgetItem: '',
-                                        budgetItemId: null,
-                                        budgetUnit: '',
-                                        budgetUnitPriceCents: 0,
-                                      })
-                                    }
-                                  >
-                                    <LockKeyhole size={15} aria-hidden="true" />
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
+                                  aria-label={`Desbloquear ${line.budgetItem}`}
+                                  title="Travado após a decisão do cliente. Clique para editar esta linha."
+                                  onClick={() => setUnlockedLines((current) => [...current, getLockKey(item.component, lineIndex)])}
+                                >
+                                  <LockKeyhole size={15} aria-hidden="true" />
+                                </button>
                               </div>
                             ) : (
                               <SearchableSelector
                                 value={line.budgetItem || ''}
                                 onSelectCustom={(name) =>
-                                  updateBudgetLine(item.component, lineIndex, {
-                                    budgetItem: name,
-                                    budgetItemId: null,
-                                    budgetUnit: 'un',
-                                    budgetUnitPriceCents: 0,
-                                  })
+                                  updateBudgetLine(item.component, lineIndex, getCustomItemChanges(line, { budgetItem: name }))
                                 }
                                 showCustomOption={true}
+                                commitCustomOnBlur={isManualBudgetLine(line)}
                                 loadOptions={listPriceCatalogItems}
                                 getOptionKey={(catalogItem) => catalogItem.id}
                                 getOptionLabel={(catalogItem) => catalogItem.name}
@@ -211,7 +203,7 @@ export const ServiceOrderBudgetStep = ({
                                 }
                                 onClear={() =>
                                   updateBudgetLine(item.component, lineIndex, {
-                                    budgetItem: '',
+                                    budgetItem: null,
                                     budgetItemId: null,
                                     budgetUnit: '',
                                     budgetUnitPriceCents: 0,
@@ -237,7 +229,7 @@ export const ServiceOrderBudgetStep = ({
                                 step="0.01"
                                 className="rkm-input zenit-field service-entry-budget-quantity"
                                 value={line.budgetQuantity || ''}
-                                disabled={readOnly}
+                                disabled={readOnly || locked}
                                 onChange={(event) => updateBudgetLine(item.component, lineIndex, { budgetQuantity: event.target.value || null })}
                                 placeholder="Ex.: 3"
                                 aria-label={`Quantidade do orçamento para ${item.component}`}
@@ -246,7 +238,7 @@ export const ServiceOrderBudgetStep = ({
                                 <select
                                   className="rkm-input zenit-field service-entry-budget-unit"
                                   value={line.budgetUnit || 'un'}
-                                  disabled={readOnly}
+                                  disabled={readOnly || locked}
                                   aria-label={`Unidade do item de ${item.component}`}
                                   onChange={(event) =>
                                     updateBudgetLine(item.component, lineIndex, {
@@ -268,7 +260,7 @@ export const ServiceOrderBudgetStep = ({
                                   {line.budgetUnit || '—'}
                                 </span>
                               )}
-                              {!readOnly && (
+                              {!readOnly && !locked && (
                                 <button
                                   type="button"
                                   className="service-entry-delete shrink-0"
@@ -286,7 +278,7 @@ export const ServiceOrderBudgetStep = ({
                                 className="rkm-input zenit-field min-w-[110px]"
                                 inputMode="numeric"
                                 value={formatPriceInput(line.budgetUnitPriceCents || 0)}
-                                disabled={readOnly}
+                                disabled={readOnly || locked}
                                 placeholder="R$ 0,00"
                                 aria-label={`Valor unitário de ${item.component}`}
                                 onChange={(event) =>

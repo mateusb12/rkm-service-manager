@@ -179,21 +179,31 @@ export const getManualBudgetItem = (description) => {
   };
 };
 
-/** One budget line per disassembly solution line. Budgets saved as a single line per component stay that way. */
-export const getServiceOrderBudgetLines = (item) => {
+/**
+ * One budget line per disassembly solution line. Budgets saved as a single line per component stay that way.
+ * `suggestItems` names the untouched lines after the solution. Use it only while the order is in the budget stage:
+ * later stages must show what was saved.
+ */
+export const getServiceOrderBudgetLines = (item, { suggestItems = false } = {}) => {
   // A manual line (unit without catalog item) saved without a name takes the one written in the disassembly solution.
-  const getLineName = (line, solutionIndex) => {
-    if (line.budgetItem || line.budgetItemId != null || !line.budgetUnit) return line.budgetItem || '';
+  // '' was never filled in; null was cleared by the user and must stay empty.
+  const getSuggestedName = (line, solutionIndex) => {
+    if (line.budgetItem || line.budgetItem === null || line.budgetItemId != null || !(line.budgetUnit || suggestItems)) return '';
     const solution = getBudgetLineSolution(item, { solutionIndex });
-    return solution === '—' ? '' : getManualBudgetItem(solution).budgetItem;
+    return solution === '—' || solution.toLocaleLowerCase('pt-BR') === 'substituir' ? '' : getManualBudgetItem(solution).budgetItem;
+  };
+  const createNamedLine = (line, solutionIndex) => {
+    const suggestedName = getSuggestedName(line, solutionIndex);
+    return suggestedName
+      ? { budgetItem: suggestedName, budgetUnit: line.budgetUnit || 'un' }
+      : { budgetItem: line.budgetItem === null ? null : line.budgetItem || '', budgetUnit: line.budgetUnit || '' };
   };
   const createLine = (line, solutionIndex) => ({
     budgetItemId: null,
-    budgetUnit: '',
     budgetUnitPriceCents: 0,
     stockReceived: false,
     ...line,
-    budgetItem: getLineName(line, solutionIndex),
+    ...createNamedLine(line, solutionIndex),
     solutionIndex,
     // '' was never filled in; null was cleared by the user and must stay empty.
     budgetQuantity:
@@ -210,7 +220,7 @@ export const getServiceOrderBudgetLines = (item) => {
     return [
       createLine(
         {
-          budgetItem: item.budgetItem || '',
+          budgetItem: item.budgetItem,
           budgetItemId: item.budgetItemId || null,
           budgetUnit: item.budgetUnit || '',
           budgetUnitPriceCents: item.budgetUnitPriceCents || 0,
