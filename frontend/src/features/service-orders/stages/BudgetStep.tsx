@@ -90,272 +90,275 @@ export const ServiceOrderBudgetStep = ({
 
   return (
     <>
-      <ServiceEntrySection title="Orçamento" description="Consulte os componentes não conformes identificados na desmontagem.">
-        <div className="md:col-span-3">
-          {nonconformingItems.length > 0 ? (
-            <div className="service-entry-budget-table-wrap rounded-lg border border-rkmborder">
-              <table className="service-entry-table min-w-[1100px]">
-                <thead>
-                  <tr>
-                    <th scope="col">Parte</th>
-                    <th scope="col">Componente/Serviço</th>
-                    <th scope="col">Item</th>
-                    <th scope="col">Quantidade</th>
-                    <th scope="col">Valor unitário</th>
-                    <th scope="col">Subtotal</th>
-                    <th scope="col">Estoque</th>
-                  </tr>
-                </thead>
-                {nonconformingItems.map((item) => {
-                  const lines = getBudgetLines(item);
-                  return (
-                    <tbody key={item.component}>
-                      {lines.map((line, lineIndex) => {
-                        const solution = getBudgetLineSolution(item, line);
-                        return (
-                          <tr
-                            key={`${item.component}-${lineIndex}`}
-                            className={`is-budget-multiline${lineIndex === 0 ? ' is-budget-multiline-start' : ''}${
-                              highlightMissingStock && line.budgetItem?.trim() && !line.stockReceived ? ' is-budget-stock-missing' : ''
-                            }${hasAtypicalPrice(line) ? ' is-budget-price-atypical' : ''}`}
-                          >
-                            {lineIndex === 0 && (
-                              <td rowSpan={lines.length}>
-                                <strong>{item.component}</strong>
-                              </td>
-                            )}
-                            <td>
-                              <div className="flex items-center gap-2">
-                                <div className="min-w-0 whitespace-normal break-words">{solution}</div>
-                                {!readOnly && solution !== '—' && (
-                                  <button
-                                    type="button"
-                                    className="rounded p-1 text-sky-300 hover:bg-sky-400/10 hover:text-sky-200"
-                                    title="Copiar para item avulso"
-                                    aria-label={`Copiar ${solution} para item avulso`}
-                                    onClick={() =>
-                                      updateBudgetLine(item.component, lineIndex, {
-                                        ...getManualBudgetItem(solution),
-                                        budgetItemId: null,
-                                        budgetUnit: 'un',
-                                        budgetUnitPriceCents: 0,
-                                      })
-                                    }
-                                  >
-                                    <Copy size={15} aria-hidden="true" />
-                                  </button>
-                                )}
-                              </div>
+      <section aria-label="Orçamento">
+        {nonconformingItems.length > 0 ? (
+          <div className="service-entry-budget-table-wrap">
+            <table className="service-entry-table min-w-[1100px]">
+              <thead>
+                <tr>
+                  <th scope="col">Parte</th>
+                  <th scope="col">Componente/Serviço</th>
+                  <th scope="col">Item</th>
+                  <th scope="col">Quantidade</th>
+                  <th scope="col">Valor unitário</th>
+                  <th scope="col">Subtotal</th>
+                  <th scope="col">Estoque</th>
+                </tr>
+              </thead>
+              {nonconformingItems.map((item) => {
+                const lines = getBudgetLines(item);
+                return (
+                  <tbody key={item.component}>
+                    {lines.map((line, lineIndex) => {
+                      const solution = getBudgetLineSolution(item, line);
+                      return (
+                        <tr
+                          key={`${item.component}-${lineIndex}`}
+                          className={`is-budget-multiline${lineIndex === 0 ? ' is-budget-multiline-start' : ''}${
+                            highlightMissingStock && line.budgetItem?.trim() && !line.stockReceived ? ' is-budget-stock-missing' : ''
+                          }${hasAtypicalPrice(line) ? ' is-budget-price-atypical' : ''}`}
+                        >
+                          {lineIndex === 0 && (
+                            <td rowSpan={lines.length}>
+                              <strong>{item.component}</strong>
                             </td>
-                            <td>
-                              {readOnly ? (
-                                <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
-                              ) : isManualBudgetLine(line) ? (
-                                <div className="relative">
-                                  <input
-                                    className="rkm-input zenit-field pr-9 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-950/60 disabled:text-slate-500 disabled:placeholder:text-slate-600"
-                                    value={line.budgetItem || ''}
-                                    placeholder="Nome do item avulso"
-                                    aria-label={`Item avulso de ${item.component}`}
-                                    disabled
-                                  />
-                                  {!readOnly && (
-                                    <button
-                                      type="button"
-                                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
-                                      aria-label="Desbloquear e buscar no catálogo"
-                                      title="Desbloquear e buscar no catálogo"
-                                      onMouseDown={(event) => event.preventDefault()}
-                                      onClick={() =>
-                                        updateBudgetLine(item.component, lineIndex, {
-                                          budgetItem: '',
-                                          budgetItemId: null,
-                                          budgetUnit: '',
-                                          budgetUnitPriceCents: 0,
-                                        })
-                                      }
-                                    >
-                                      <LockKeyhole size={15} aria-hidden="true" />
-                                    </button>
-                                  )}
-                                </div>
-                              ) : (
-                                <SearchableSelector
-                                  value={line.budgetItem || ''}
-                                  onSelectCustom={(name) =>
+                          )}
+                          <td>
+                            <div className="flex items-center gap-2">
+                              <div className="min-w-0 whitespace-normal break-words">{solution}</div>
+                              {!readOnly && solution !== '—' && (
+                                <button
+                                  type="button"
+                                  className="rounded p-1 text-sky-300 hover:bg-sky-400/10 hover:text-sky-200"
+                                  title="Copiar para item avulso"
+                                  aria-label={`Copiar ${solution} para item avulso`}
+                                  onClick={() =>
                                     updateBudgetLine(item.component, lineIndex, {
-                                      budgetItem: name,
+                                      ...getManualBudgetItem(solution),
                                       budgetItemId: null,
                                       budgetUnit: 'un',
                                       budgetUnitPriceCents: 0,
                                     })
                                   }
-                                  showCustomOption={true}
-                                  loadOptions={listPriceCatalogItems}
-                                  getOptionKey={(catalogItem) => catalogItem.id}
-                                  getOptionLabel={(catalogItem) => catalogItem.name}
-                                  getOptionDescription={(catalogItem) =>
-                                    `${catalogItem.type === 'service' ? 'Serviço' : 'Material'} · ${catalogItem.unit}`
-                                  }
-                                  getOptionIcon={(catalogItem) => (catalogItem.type === 'service' ? '/assets/serviço.png' : '/assets/produto.png')}
-                                  placeholder="Buscar no catálogo"
-                                  listLabel="Catálogo"
-                                  emptyLabel="Nenhum item encontrado. Digite o nome para usar como item avulso."
-                                  onSelect={(catalogItem) =>
-                                    updateBudgetLine(item.component, lineIndex, {
-                                      budgetItem: catalogItem.name,
-                                      budgetItemId: catalogItem.id,
-                                      budgetUnit: catalogItem.unit,
-                                      budgetUnitPriceCents: catalogItem.unitPriceCents,
-                                    })
-                                  }
-                                  onClear={() =>
-                                    updateBudgetLine(item.component, lineIndex, {
-                                      budgetItem: '',
-                                      budgetItemId: null,
-                                      budgetUnit: '',
-                                      budgetUnitPriceCents: 0,
-                                    })
-                                  }
-                                />
-                              )}
-                              {!readOnly && lineIndex === lines.length - 1 && (
-                                <button
-                                  type="button"
-                                  className="mt-2 text-xs font-medium text-sky-300 hover:text-sky-200"
-                                  onClick={() => addBudgetLine(item.component)}
                                 >
-                                  ＋ Adicionar item
+                                  <Copy size={15} aria-hidden="true" />
                                 </button>
                               )}
-                            </td>
-                            <td>
-                              <div className="flex items-center gap-2">
+                            </div>
+                          </td>
+                          <td>
+                            {readOnly ? (
+                              <span className="text-sm text-slate-300">{line.budgetItem || '—'}</span>
+                            ) : isManualBudgetLine(line) ? (
+                              <div className="relative">
                                 <input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  className="rkm-input zenit-field service-entry-budget-quantity"
-                                  value={line.budgetQuantity || ''}
-                                  disabled={readOnly}
-                                  onChange={(event) => updateBudgetLine(item.component, lineIndex, { budgetQuantity: event.target.value || null })}
-                                  placeholder="Ex.: 3"
-                                  aria-label={`Quantidade do orçamento para ${item.component}`}
+                                  className="rkm-input zenit-field !pr-9 text-ellipsis disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-950/60 disabled:text-slate-500 disabled:placeholder:text-slate-600"
+                                  value={line.budgetItem || ''}
+                                  title={line.budgetItem || undefined}
+                                  placeholder="Nome do item avulso"
+                                  aria-label={`Item avulso de ${item.component}`}
+                                  disabled
                                 />
-                                {isManualBudgetLine(line) ? (
-                                  <select
-                                    className="rkm-input zenit-field service-entry-budget-unit"
-                                    value={line.budgetUnit || 'un'}
-                                    disabled={readOnly}
-                                    aria-label={`Unidade do item de ${item.component}`}
-                                    onChange={(event) =>
-                                      updateBudgetLine(item.component, lineIndex, {
-                                        budgetUnit: event.target.value,
-                                      })
-                                    }
-                                  >
-                                    {PRICE_CATALOG_UNITS.map((unit) => (
-                                      <option key={unit} value={unit}>
-                                        {unit}
-                                      </option>
-                                    ))}
-                                  </select>
-                                ) : (
-                                  <span
-                                    className="min-w-7 text-sm font-semibold text-slate-300"
-                                    aria-label={`Unidade: ${line.budgetUnit || 'não definida'}`}
-                                  >
-                                    {line.budgetUnit || '—'}
-                                  </span>
-                                )}
                                 {!readOnly && (
                                   <button
                                     type="button"
-                                    className="service-entry-delete shrink-0"
-                                    aria-label={`Remover item de ${item.component}`}
-                                    onClick={() => removeBudgetLine(item.component, lineIndex)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-sky-300"
+                                    aria-label="Desbloquear e buscar no catálogo"
+                                    title="Desbloquear e buscar no catálogo"
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() =>
+                                      updateBudgetLine(item.component, lineIndex, {
+                                        budgetItem: '',
+                                        budgetItemId: null,
+                                        budgetUnit: '',
+                                        budgetUnitPriceCents: 0,
+                                      })
+                                    }
                                   >
-                                    <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                                    <LockKeyhole size={15} aria-hidden="true" />
                                   </button>
                                 )}
                               </div>
-                            </td>
-                            <td className="whitespace-nowrap">
+                            ) : (
+                              <SearchableSelector
+                                value={line.budgetItem || ''}
+                                onSelectCustom={(name) =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetItem: name,
+                                    budgetItemId: null,
+                                    budgetUnit: 'un',
+                                    budgetUnitPriceCents: 0,
+                                  })
+                                }
+                                showCustomOption={true}
+                                loadOptions={listPriceCatalogItems}
+                                getOptionKey={(catalogItem) => catalogItem.id}
+                                getOptionLabel={(catalogItem) => catalogItem.name}
+                                getOptionDescription={(catalogItem) =>
+                                  `${catalogItem.type === 'service' ? 'Serviço' : 'Material'} · ${catalogItem.unit}`
+                                }
+                                getOptionIcon={(catalogItem) => (catalogItem.type === 'service' ? '/assets/serviço.png' : '/assets/produto.png')}
+                                placeholder="Buscar no catálogo"
+                                listLabel="Catálogo"
+                                emptyLabel="Nenhum item encontrado. Digite o nome para usar como item avulso."
+                                onSelect={(catalogItem) =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetItem: catalogItem.name,
+                                    budgetItemId: catalogItem.id,
+                                    budgetUnit: catalogItem.unit,
+                                    budgetUnitPriceCents: catalogItem.unitPriceCents,
+                                  })
+                                }
+                                onClear={() =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetItem: '',
+                                    budgetItemId: null,
+                                    budgetUnit: '',
+                                    budgetUnitPriceCents: 0,
+                                  })
+                                }
+                              />
+                            )}
+                            {!readOnly && lineIndex === lines.length - 1 && (
+                              <button
+                                type="button"
+                                className="mt-2 text-xs font-medium text-sky-300 hover:text-sky-200"
+                                onClick={() => addBudgetLine(item.component)}
+                              >
+                                ＋ Adicionar item
+                              </button>
+                            )}
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                className="rkm-input zenit-field service-entry-budget-quantity"
+                                value={line.budgetQuantity || ''}
+                                disabled={readOnly}
+                                onChange={(event) => updateBudgetLine(item.component, lineIndex, { budgetQuantity: event.target.value || null })}
+                                placeholder="Ex.: 3"
+                                aria-label={`Quantidade do orçamento para ${item.component}`}
+                              />
                               {isManualBudgetLine(line) ? (
-                                <input
-                                  className="rkm-input zenit-field min-w-[110px]"
-                                  inputMode="numeric"
-                                  value={formatPriceInput(line.budgetUnitPriceCents || 0)}
+                                <select
+                                  className="rkm-input zenit-field service-entry-budget-unit"
+                                  value={line.budgetUnit || 'un'}
                                   disabled={readOnly}
-                                  placeholder="R$ 0,00"
-                                  aria-label={`Valor unitário de ${item.component}`}
+                                  aria-label={`Unidade do item de ${item.component}`}
                                   onChange={(event) =>
                                     updateBudgetLine(item.component, lineIndex, {
-                                      budgetUnitPriceCents: parsePriceInput(event.target.value),
+                                      budgetUnit: event.target.value,
                                     })
                                   }
-                                />
-                              ) : line.budgetItem ? (
-                                <span className="text-sm text-slate-300">{formatPriceCents(line.budgetUnitPriceCents || 0)}</span>
+                                >
+                                  {PRICE_CATALOG_UNITS.map((unit) => (
+                                    <option key={unit} value={unit}>
+                                      {unit}
+                                    </option>
+                                  ))}
+                                </select>
                               ) : (
-                                '—'
-                              )}
-                              {hasAtypicalPrice(line) && (
-                                <span className="service-entry-budget-price-warning">
-                                  <TriangleAlert size={13} aria-hidden="true" />
-                                  {line.budgetUnitPriceCents ? 'Confira o valor' : 'Sem valor'}
+                                <span
+                                  className="min-w-7 text-sm font-semibold text-slate-300"
+                                  aria-label={`Unidade: ${line.budgetUnit || 'não definida'}`}
+                                >
+                                  {line.budgetUnit || '—'}
                                 </span>
                               )}
-                            </td>
-                            <td className="whitespace-nowrap font-semibold text-slate-100">
-                              {line.budgetItem?.trim()
-                                ? formatPriceCents(Math.round(Number(line.budgetQuantity || 0) * Number(line.budgetUnitPriceCents || 0)))
-                                : '—'}
-                            </td>
-                            <td className="text-center">
+                              {!readOnly && (
+                                <button
+                                  type="button"
+                                  className="service-entry-delete shrink-0"
+                                  aria-label={`Remover item de ${item.component}`}
+                                  onClick={() => removeBudgetLine(item.component, lineIndex)}
+                                >
+                                  <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap">
+                            {isManualBudgetLine(line) ? (
                               <input
-                                type="checkbox"
-                                className="service-entry-stock-checkbox"
-                                checked={Boolean(line.stockReceived)}
-                                disabled={saving || readOnly}
-                                onChange={(event) => updateBudgetLine(item.component, lineIndex, { stockReceived: event.target.checked }, true)}
-                                aria-label={`Item ${line.budgetItem || 'do orçamento'} chegou na oficina`}
+                                className="rkm-input zenit-field min-w-[110px]"
+                                inputMode="numeric"
+                                value={formatPriceInput(line.budgetUnitPriceCents || 0)}
+                                disabled={readOnly}
+                                placeholder="R$ 0,00"
+                                aria-label={`Valor unitário de ${item.component}`}
+                                onChange={(event) =>
+                                  updateBudgetLine(item.component, lineIndex, {
+                                    budgetUnitPriceCents: parsePriceInput(event.target.value),
+                                  })
+                                }
                               />
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  );
-                })}
-                <tfoot>
-                  <tr>
-                    <th colSpan="6" scope="row" className="text-right">
-                      Total do orçamento
-                    </th>
-                    <th className="whitespace-nowrap text-right text-base text-sky-200">{formatPriceCents(totalBudgetCents)}</th>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          ) : (
-            <div className="service-entry-empty rounded-lg border border-dashed border-sky-400/30 bg-slate-950/20">
-              Nenhum componente não conforme foi registrado na desmontagem.
-            </div>
-          )}
+                            ) : line.budgetItem ? (
+                              <span className="text-sm text-slate-300">{formatPriceCents(line.budgetUnitPriceCents || 0)}</span>
+                            ) : (
+                              '—'
+                            )}
+                            {hasAtypicalPrice(line) && (
+                              <span className="service-entry-budget-price-warning">
+                                <TriangleAlert size={13} aria-hidden="true" />
+                                {line.budgetUnitPriceCents ? 'Confira o valor' : 'Sem valor'}
+                              </span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap font-semibold text-slate-100">
+                            {line.budgetItem?.trim()
+                              ? formatPriceCents(Math.round(Number(line.budgetQuantity || 0) * Number(line.budgetUnitPriceCents || 0)))
+                              : '—'}
+                          </td>
+                          <td className="text-center">
+                            <input
+                              type="checkbox"
+                              className="service-entry-stock-checkbox"
+                              checked={Boolean(line.stockReceived)}
+                              disabled={saving || readOnly}
+                              onChange={(event) => updateBudgetLine(item.component, lineIndex, { stockReceived: event.target.checked }, true)}
+                              aria-label={`Item ${line.budgetItem || 'do orçamento'} chegou na oficina`}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                );
+              })}
+              <tfoot>
+                <tr>
+                  <th colSpan="6" scope="row" className="text-right">
+                    Total do orçamento
+                  </th>
+                  <th className="whitespace-nowrap text-right text-base text-sky-200">{formatPriceCents(totalBudgetCents)}</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        ) : (
+          <div className="service-entry-empty m-6 rounded-lg border border-dashed border-sky-400/30 bg-slate-950/20">
+            Nenhum componente não conforme foi registrado na desmontagem.
+          </div>
+        )}
+      </section>
+      <section className="service-entry-section">
+        <div className="service-entry-grid">
+          <ServiceOrderBudgetReport
+            form={form}
+            totalCents={totalBudgetCents}
+            rows={nonconformingItems.flatMap((item) =>
+              getBudgetLines(item).map((line) => ({
+                ...line,
+                component: item.component,
+                subtotalCents: line.budgetItem?.trim() ? Math.round(Number(line.budgetQuantity || 0) * Number(line.budgetUnitPriceCents || 0)) : 0,
+              })),
+            )}
+          />
         </div>
-        <ServiceOrderBudgetReport
-          form={form}
-          totalCents={totalBudgetCents}
-          rows={nonconformingItems.flatMap((item) =>
-            getBudgetLines(item).map((line) => ({
-              ...line,
-              component: item.component,
-              subtotalCents: line.budgetItem?.trim() ? Math.round(Number(line.budgetQuantity || 0) * Number(line.budgetUnitPriceCents || 0)) : 0,
-            })),
-          )}
-        />
-      </ServiceEntrySection>
+      </section>
       <ServiceEntrySection title="Aprovação do cliente" description="Registre a decisão do cliente sobre este orçamento.">
         <div className="md:col-span-3" role="radiogroup" aria-label="Decisão do cliente sobre o orçamento">
           <div className="flex flex-wrap justify-center gap-4">
@@ -387,7 +390,7 @@ export const ServiceOrderBudgetStep = ({
                   <span className="service-entry-choice-image flex h-32 w-32 items-center justify-center p-1" aria-hidden="true">
                     <img src={image} alt="" className="h-full w-full object-contain" />
                   </span>
-                  <span className={`text-xs font-medium ${selected ? selectedLabelClass : 'text-white'}`}>{label}</span>
+                  <span className={`text-xs font-medium ${selected ? selectedLabelClass : 'text-slate-200'}`}>{label}</span>
                 </button>
               );
             })}

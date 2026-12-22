@@ -2137,6 +2137,9 @@ html:not(.dark) .app-shell .text-blue-200 {
 html:not(.dark) .app-shell .text-blue-300 {
   color: #2563eb;
 }
+html:not(.dark) .app-shell .text-sky-300 {
+  color: #0369a1;
+}
 html:not(.dark) .app-shell .text-emerald-300 {
   color: #047857;
 }
@@ -4963,9 +4966,29 @@ html.dark .service-entry-warranty-card.is-urgent {
   overflow: visible;
 }
 
+/* The table fills the card edge to edge, so its header follows the card's rounded corners. */
+.service-entry-budget-table-wrap {
+  --budget-table-radius: calc(var(--zenit-radius-md) - 1px);
+  border-radius: var(--budget-table-radius) var(--budget-table-radius) 0 0;
+}
+
 .service-entry-budget-table-wrap .service-entry-table {
   min-width: 760px;
   table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.service-entry-budget-table-wrap .service-entry-table thead th:first-child {
+  border-top-left-radius: var(--budget-table-radius);
+}
+
+.service-entry-budget-table-wrap .service-entry-table thead th:last-child {
+  border-top-right-radius: var(--budget-table-radius);
+}
+
+.service-entry-budget-table-wrap .service-entry-table thead + tbody tr:first-child td {
+  border-top: 0;
 }
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(1),
@@ -5000,7 +5023,7 @@ html.dark .service-entry-warranty-card.is-urgent {
 
 .service-entry-budget-table-wrap .service-entry-table th:nth-child(7),
 .service-entry-budget-table-wrap .service-entry-table td:nth-child(7) {
-  width: 8%;
+  width: 104px;
 }
 
 @media (max-width: 900px) {
@@ -5287,7 +5310,7 @@ html:not(.dark) .app-shell .service-entry-section-header h2 {
 
 html:not(.dark) .app-shell .service-entry-hero p,
 html:not(.dark) .app-shell .service-entry-section-header p {
-  color: #64748b;
+  color: #475569;
 }
 
 html:not(.dark) .app-shell .service-entry-actions {
@@ -5295,8 +5318,8 @@ html:not(.dark) .app-shell .service-entry-actions {
 }
 
 html:not(.dark) .app-shell .service-entry-table td {
-  color: #334155;
-  border-color: #e2e8f0;
+  color: #0f172a;
+  border-color: #cbd5e1;
 }
 
 html:not(.dark) .app-shell .service-entry-table strong {
@@ -5348,6 +5371,87 @@ html:not(.dark) .app-shell .service-entry-photo-item > span[title] {
 html:not(.dark) .app-shell .service-entry-photo-item {
   border-color: #e2e8f0;
   background: #fff;
+}
+
+/* Fields, buttons and stepper: their base rules are written for dark mode. */
+html:not(.dark) .app-shell .rkm-input:disabled,
+html:not(.dark) .app-shell .lockable-field.is-locked .rkm-input {
+  border-color: #94a3b8;
+  background: #e8edf4;
+  color: #1e293b;
+}
+
+html:not(.dark) .app-shell .service-entry-table th {
+  border-color: #94a3b8;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+html:not(.dark) .app-shell .service-entry-budget-table-wrap .rkm-input:not(:disabled) {
+  border-color: #94a3b8;
+  background-color: #fff;
+  color: #0f172a;
+}
+
+html:not(.dark) .app-shell .service-entry-budget-table-wrap .rkm-input:not(:disabled):focus {
+  border-color: #1682ff;
+}
+
+html:not(.dark) .app-shell .service-entry-stock-checkbox:not(:checked) {
+  border-color: #64748b;
+  background: #fff;
+}
+
+html:not(.dark) .app-shell .service-entry-stock-checkbox:not(:checked):hover {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+html:not(.dark) .app-shell .service-entry-add-label,
+html:not(.dark) .app-shell .service-entry-add-label svg,
+html:not(.dark) .app-shell .dashboard-order-card-create,
+html:not(.dark) .app-shell .service-entry-step-context > span:first-child {
+  color: #2563eb;
+}
+
+html:not(.dark) .app-shell .service-entry-page .service-entry-action-back {
+  color: #475569;
+}
+
+html:not(.dark) .app-shell .service-entry-page .service-entry-action-save {
+  border-color: #93c5fd;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-done > span:first-child {
+  border-color: #34d399;
+  background: #d1fae5;
+  color: #047857;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step:not(.is-done):not(.is-current):not(.is-active)::after,
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked::after {
+  background: #cbd5e1;
+  box-shadow: none;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-active:not(.is-done)::after,
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-current:not(.is-locked)::after {
+  background: linear-gradient(90deg, #b99a5f 0%, #b99a5f 24%, #cbd5e1 68%);
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked {
+  opacity: 0.85;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+}
+
+html:not(.dark) .app-shell .service-entry-amazon-stepper .service-entry-step.is-locked > span:first-child {
+  border-color: #cbd5e1;
+  background: #e2e8f0;
+  color: #475569;
 }
 
 /* ============================================================

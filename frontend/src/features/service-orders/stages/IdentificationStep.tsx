@@ -100,7 +100,7 @@ export const ServiceOrderIdentificationStep = ({ form, set, canUnlock = false, r
                       <img src={icon} alt="" aria-hidden="true" className="h-full w-full object-contain" />
                       {locked && selected && <Lock className="service-entry-choice-lock-icon" size={14} aria-hidden="true" />}
                     </span>
-                    <span className={`text-xs font-medium ${selected ? 'text-sky-300' : 'text-white'}`}>{label}</span>
+                    <span className={`text-xs font-medium ${selected ? 'text-sky-300' : 'text-slate-200'}`}>{label}</span>
                   </button>
                 );
               })}

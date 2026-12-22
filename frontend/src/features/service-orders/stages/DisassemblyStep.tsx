@@ -304,7 +304,7 @@ export const ServiceOrderDisassemblyStep = ({
                     </div>
                     {item.confirmedAt && (
                       <small className="mt-1 text-slate-500">
-                        Registrado em <time className="text-white">{formatOperationalDateTimeBR(item.confirmedAt)}</time>
+                        Registrado em <time className="text-slate-200">{formatOperationalDateTimeBR(item.confirmedAt)}</time>
                       </small>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Resultado de ${item.component}`}>
